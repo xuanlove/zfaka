@@ -16,7 +16,7 @@ class IndexController extends MemberBasicController
 
     public function indexAction()
     {
-        if ($this->login==FALSE AND !$this->userid) {
+        if (!$this->login || !$this->userid) {
             $this->redirect("/member/login");
             return FALSE;
         }

@@ -9,7 +9,7 @@
 class ReportController extends AdminBasicController
 {
     private $m_order;
-	
+
 	public function init()
     {
         parent::init();
@@ -24,95 +24,57 @@ class ReportController extends AdminBasicController
         }
 		$data = array();
 		$data['title'] = "统计报表";
-		
+
 		//当日统计
-		$today_report = array();
-		$starttime = strtotime(date("Y-m-d"));
-		$endtime = strtotime(date("Y-m-d 23:59:59"));
-		$sql ="SELECT count(*) AS total,sum(money) AS shouru FROM `t_order` Where isdelete=0 AND status>0 AND addtime>={$starttime} AND addtime<={$endtime}";
-		$total_result = $this->m_order->Query($sql);
-		if(is_array($total_result) AND !empty($total_result)){
-			$today_report['total'] = $total_result[0]['total'];
-			$today_report['money'] = number_format($total_result[0]['shouru'],2,".",".");
-		}else{
-			$today_report['total'] = 0;
-			$today_report['money'] = 0.00;
-		}
-		$data['today_report'] = $today_report;
+		$todayStart = strtotime(date("Y-m-d"));
+		$todayEnd = strtotime(date("Y-m-d 23:59:59"));
+		$data['today_report'] = $this->queryRangeReport($todayStart, $todayEnd);
+
 		//昨日统计
-		$preday_report = array();
-		$starttime = strtotime(date("Y-m-d 00:00:00",strtotime("-1 day")));
-		$endtime = strtotime(date("Y-m-d 23:59:59",$starttime));
-		$sql ="SELECT count(*) AS total,sum(money) AS shouru FROM `t_order` Where isdelete=0 AND status>0 AND addtime>={$starttime} AND addtime<={$endtime}";
-		$total_result = $this->m_order->Query($sql);
-		if(is_array($total_result) AND !empty($total_result)){
-			$preday_report['total'] = $total_result[0]['total'];
-			$preday_report['money'] = number_format($total_result[0]['shouru'],2,".",".");
-		}else{
-			$preday_report['total'] = 0;
-			$preday_report['money'] = 0.00;
-		}
-		$data['preday_report'] = $preday_report;
+		$yesterdayStart = strtotime(date("Y-m-d 00:00:00", strtotime("-1 day")));
+		$yesterdayEnd = strtotime(date("Y-m-d 23:59:59", $yesterdayStart));
+		$data['preday_report'] = $this->queryRangeReport($yesterdayStart, $yesterdayEnd);
+
 		//近7日统计
-		$seven_day_report = array();
-		$starttime = strtotime(date("Y-m-d 00:00:00",strtotime("-7 day")));
-		$endtime = strtotime(date("Y-m-d 23:59:59",$starttime));
-		$sql ="SELECT count(*) AS total,sum(money) AS shouru FROM `t_order` Where isdelete=0 AND status>0 AND addtime>={$starttime} AND addtime<={$endtime}";
-		$total_result = $this->m_order->Query($sql);
-		if(is_array($total_result) AND !empty($total_result)){
-			$seven_day_report['total'] = $total_result[0]['total'];
-			$seven_day_report['money'] = number_format($total_result[0]['shouru'],2,".",".");
-		}else{
-			$seven_day_report['total'] = 0;
-			$seven_day_report['money'] = 0.00;
-		}
-		$data['seven_day_report'] = $seven_day_report;
+		$sevenStart = strtotime(date("Y-m-d 00:00:00", strtotime("-6 day")));
+		$sevenEnd = strtotime(date("Y-m-d 23:59:59"));
+		$data['seven_day_report'] = $this->queryRangeReport($sevenStart, $sevenEnd);
+
 		//本周统计
-		$week_report = array();
-		$starttime = mktime(0,0,0,date('m'),date('d')-date('w')+1,date('y')); 
-		$endtime = strtotime(date("Y-m-d 23:59:59"));
-		$sql ="SELECT count(*) AS total,sum(money) AS shouru FROM `t_order` Where isdelete=0 AND status>0 AND addtime>={$starttime} AND addtime<={$endtime}";
-		$total_result = $this->m_order->Query($sql);
-		if(is_array($total_result) AND !empty($total_result)){
-			$week_report['total'] = $total_result[0]['total'];
-			$week_report['money'] = number_format($total_result[0]['shouru'],2,".",".");
-		}else{
-			$week_report['total'] = 0;
-			$week_report['money'] = 0.00;
-		}
-		$data['week_report'] = $week_report;
+		$weekStart = mktime(0, 0, 0, (int)date('m'), (int)date('d') - (int)date('w') + 1, (int)date('Y'));
+		$weekEnd = strtotime(date("Y-m-d 23:59:59"));
+		$data['week_report'] = $this->queryRangeReport($weekStart, $weekEnd);
+
 		//当月统计
-		$month_report = array();
-		$firstday = date('Y-m-01', strtotime(date("Y-m-d")));
-		$lastday = date('Y-m-d 23:59:59', strtotime("{$firstday} +1 month -1 day"));
-		$firstday = strtotime($firstday);
-		$lastday = strtotime($lastday);
-		
-		$sql ="SELECT count(*) AS total,sum(money) AS shouru FROM `t_order` Where isdelete=0 AND status>0 AND addtime>={$firstday} AND addtime<={$lastday}";
-		$total_result = $this->m_order->Query($sql);
-		if(is_array($total_result) AND !empty($total_result)){
-			$month_report['total'] = $total_result[0]['total'];
-			$month_report['money'] = number_format($total_result[0]['shouru'],2,".",".");
-		}else{
-			$month_report['total'] = 0;
-			$month_report['money'] = 0.00;
-		}
-		$data['month_report'] = $month_report;
+		$firstday = strtotime(date('Y-m-01'));
+		$lastday = strtotime(date("Y-m-d 23:59:59", strtotime("+1 month -1 day", $firstday)));
+		$data['month_report'] = $this->queryRangeReport($firstday, $lastday);
+
 		//总计
-		$total_report = array();
-		$sql ="SELECT count(*) AS total,sum(money) AS shouru FROM `t_order` Where isdelete=0 AND status>0";
-		$total_result = $this->m_order->Query($sql);
-		if(is_array($total_result) AND !empty($total_result)){
-			$total_report['total'] = $total_result[0]['total'];
-			$total_report['money'] = number_format($total_result[0]['shouru'],2,".",".");
-		}else{
-			$total_report['total'] = 0;
-			$total_report['money'] = 0.00;
-		}
-		$data['total_report'] = $total_report;
-		
+		$sql = "SELECT count(*) AS total, COALESCE(sum(money), 0) AS shouru FROM `t_order` WHERE isdelete=0 AND status>0";
+		$total_result = $this->m_order->Query($sql, array());
+		$data['total_report'] = $this->formatReportRow($total_result);
+
         $this->getView()->assign($data);
     }
 
+	private function queryRangeReport($starttime, $endtime)
+	{
+		$sql = "SELECT count(*) AS total, COALESCE(sum(money), 0) AS shouru FROM `t_order` WHERE isdelete=0 AND status>0 AND addtime >= :starttime AND addtime <= :endtime";
+		$result = $this->m_order->Query($sql, array(
+			'starttime' => (int)$starttime,
+			'endtime' => (int)$endtime,
+		));
+		return $this->formatReportRow($result);
+	}
 
+	private function formatReportRow($result)
+	{
+		$report = array('total' => 0, 'money' => '0.00');
+		if (is_array($result) && !empty($result) && isset($result[0])) {
+			$report['total'] = (int)$result[0]['total'];
+			$report['money'] = number_format((float)$result[0]['shouru'], 2, '.', '');
+		}
+		return $report;
+	}
 }

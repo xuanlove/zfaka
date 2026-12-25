@@ -4,16 +4,15 @@
         <rewrite>
             <rules>
                 <clear />
-                <rule name="tool.apizl.com rewriteTools3" patternSyntax="ECMAScript" stopProcessing="false">
-                    <match url=".*" ignoreCase="false" />
-                    
-                    <conditions logicalGrouping="MatchAll" trackAllCaptures="false" />
-                    <action type="Rewrite" url="index.php" appendQueryString="false" />
+                <rule name="ZFAKA front controller rewrite" patternSyntax="ECMAScript" stopProcessing="true">
+                    <match url="^.*$" ignoreCase="false" />
+                    <conditions logicalGrouping="MatchAll" trackAllCaptures="false">
+                        <add input="{REQUEST_FILENAME}" matchType="IsFile" negate="true" />
+                        <add input="{REQUEST_FILENAME}" matchType="IsDirectory" negate="true" />
+                    </conditions>
+                    <action type="Rewrite" url="index.php" appendQueryString="true" />
                 </rule>
             </rules>
         </rewrite>
-        <httpErrors>
-
-</httpErrors>
     </system.webServer>
 </configuration>

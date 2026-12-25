@@ -11,23 +11,27 @@ layui.define(['layer', 'form'], function(exports){
             type: "POST",
             dataType: "json",
             url: '/'+ADMIN_DIR+'/upgrade/getremotefile',
-            timeout: 10000, //ajax请求超时时间10s
+            timeout: 180000, //升级包下载可能较慢，允许3分钟超时
             data: {"csrf_token": TOKEN,'method':"download"}, //post数据
-			beforeSend: function(XMLHttpRequest){
-				
-			},
             success: function (res, textStatus) {
-				if (res.code == '1') {
-					location.href = '/install/upgrade';
+				if (res.code == '1' || res.code == 1) {
+					layer.msg('升级包下载并更新文件成功，即将跳转数据库升级页',{icon:1,time:2000});
+					setTimeout(function(){
+						location.href = '/install/upgrade';
+					}, 1500);
 				}else{
 					layer.msg(res.msg,{icon:2,time:5000});
 				}
             },
-			complete: function(XMLHttpRequest, textStatus){
-				
+			error: function(XMLHttpRequest){
+				if (XMLHttpRequest.statusText === 'timeout') {
+					layer.msg('升级请求超时，请稍候确认服务器文件状态或手动升级',{icon:2,time:6000});
+				} else {
+					layer.msg('升级请求失败，请稍后重试',{icon:2,time:5000});
+				}
 			},
-			error: function(){
-				
+			complete: function(){
+				layer.close(i);
 			}
         });
     }

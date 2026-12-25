@@ -13,25 +13,25 @@
                         <div class="layui-form-item">
                             <label for="L_email" class="layui-form-label">邮箱</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="L_email" disabled autocomplete="off" value="<?php echo $uinfo['email'];?>" class="layui-input">
+                                <input type="text" id="L_email" disabled autocomplete="off" value="<?php echo h(isset($uinfo['email']) ? $uinfo['email'] : '');?>" class="layui-input">
                             </div>
                         </div>
                         <div class="layui-form-item">
                             <label for="L_username" class="layui-form-label">昵称</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="L_username" name="nickname" required lay-verify="required" autocomplete="off" value="<?php echo $uinfo['nickname'];?>" class="layui-input">
+                                <input type="text" id="L_username" name="nickname" required lay-verify="required" autocomplete="off" value="<?php echo h(isset($uinfo['nickname']) ? $uinfo['nickname'] : '');?>" class="layui-input">
                             </div>
                         </div>
                         <div class="layui-form-item">
                             <label for="qq" class="layui-form-label">QQ</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="qq" name="qq" autocomplete="off" lay-verify="qq" value="<?php echo $uinfo['qq'];?>" class="layui-input">
+                                <input type="text" id="qq" name="qq" autocomplete="off" lay-verify="qq" value="<?php echo h(isset($uinfo['qq']) ? $uinfo['qq'] : '');?>" class="layui-input">
                             </div>
                         </div>
                         <div class="layui-form-item layui-form-text">
                             <label for="L_sign" class="layui-form-label">签名</label>
                             <div class="layui-input-block">
-                                <textarea placeholder="随便写些什么刷下存在感" id="L_sign" name="tag" autocomplete="off" class="layui-textarea" style="height: 80px;"><?php echo $uinfo['tag'];?></textarea>
+                                <textarea placeholder="随便写些什么刷下存在感" id="L_sign" name="tag" autocomplete="off" class="layui-textarea" style="height: 80px;"><?php echo h(isset($uinfo['tag']) ? $uinfo['tag'] : '');?></textarea>
                             </div>
                         </div>
                         <div class="layui-form-item">

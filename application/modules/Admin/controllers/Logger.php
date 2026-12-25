@@ -25,7 +25,7 @@ class LoggerController extends AdminBasicController
         $this->getView()->assign($data);
     }
 
-	
+
 	//登录日志ajax
 	public function ajaxAction()
 	{
@@ -33,28 +33,31 @@ class LoggerController extends AdminBasicController
             $data = array('code' => 1000, 'msg' => '请登录');
 			Helper::response($data);
         }
-		
-		$where = array('adminid'=>$this->AdminUser['id']);
-		
-		$page = $this->get('page');
-		$page = is_numeric($page) ? $page : 1;
-		
-		$limit = $this->get('limit');
-		$limit = is_numeric($limit) ? $limit : 10;
-		
+
+		$where = array('adminid' => (int)$this->AdminUser['id']);
+
+		$page = (int)$this->get('page', false);
+		$page = $page >= 1 ? $page : 1;
+
+		$limit = (int)$this->get('limit', false);
+		if ($limit < 1 || $limit > 100) {
+			$limit = 10;
+		}
+
 		$total=$this->m_admin_login_log->Where($where)->Total();
-		
+
         if ($total > 0) {
-            if ($page > 0 && $page < (ceil($total / $limit) + 1)) {
-                $pagenum = ($page - 1) * $limit;
-            } else {
-                $pagenum = 0;
-            }
-			
-            $limits = "{$pagenum},{$limit}";
-			$items=$this->m_admin_login_log->Where($where)->Limit($limits)->Order(array('id'=>'DESC'))->Select();
-			
-            if (empty($items)) {
+			$maxPage = (int)ceil($total / $limit);
+			if ($page <= $maxPage) {
+				$pagenum = ($page - 1) * $limit;
+			} else {
+				$pagenum = 0;
+			}
+
+			$field = array('id', 'ip', 'addtime');
+			$items=$this->m_admin_login_log->Field($field)->Where($where)->Limit((int)$pagenum, (int)$limit)->Order(array('id'=>'DESC'))->Select();
+
+            if (!is_array($items) || empty($items)) {
                 $data = array('code'=>1002,'count'=>0,'data'=>array(),'msg'=>'无数据');
             } else {
                 $data = array('code'=>0,'count'=>$total,'data'=>$items,'msg'=>'有数据');

@@ -1,10 +1,10 @@
 	<div class="fly-footer">
-	  <p>Powered by <a href="https://github.com/zlkbdotnet/zfaka/" target="_blank">ZFAKA <?php echo VERSION;?></a></p>
+	  <p>Powered by <a href="https://github.com/zlkbdotnet/zfaka/" target="_blank" rel="noopener noreferrer">ZFAKA <?php echo h(VERSION);?></a></p>
 	</div>
 <script src="/res/layui/layui.js"></script>
 <script>
 layui.config({
-  version: "<?php echo VERSION;?>"
+  version: <?php echo json_encode((string)VERSION, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);?>
   ,base: '/res/mods/'
 }).use('common');
 layui.use('element', function(){
@@ -12,7 +12,7 @@ layui.use('element', function(){
 });
 </script>
 <!--统计代码-->
-<?php if(isset($config['tongji']) AND strlen($config['tongji'])>0):?>
+<?php if(isset($config['tongji']) AND is_string($config['tongji']) AND strlen($config['tongji'])>0):?>
 <?php echo $config['tongji'];?>
 <?php endif;?>
 </body>

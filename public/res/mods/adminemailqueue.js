@@ -27,10 +27,13 @@ layui.define(['layer', 'table', 'form'], function(exports){
         return false;
     });
 	
+	function escapeHtml(s){
+		return String(s === null || s === undefined ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+	}
 	table.on('tool(table)', function(obj){
 		var data = obj.data;
 		if(obj.event === 'detail'){
-			layer.msg('失败原因:'+ data.sendresult );
+			layer.msg('失败原因:'+ escapeHtml(data.sendresult) );
 		}
 	});
   

@@ -11,40 +11,40 @@
                 <div class="layui-form-pane layui-tab-item layui-show">
                     <blockquote class="layui-elem-quote">
                         <p> 注意事项： </p>
-                        <p> 本支付接口同步支付回调地址(第一种):<?php echo $config['weburl'];?>/product/query/?zlkbmethod=auto&paymethod=<?php echo $item['alias'];?>&orderid={订单号}</p>
-						<p> 本支付接口同步支付回调地址(第二种):<?php echo $config['weburl'];?>/query/auto/{订单号}.html</p>
-						<p> 本支付接口异步支付回调地址:<?php echo $config['weburl'];?>/product/notify/?paymethod=<?php echo $item['alias'];?></p>
+                        <p> 本支付接口同步支付回调地址(第一种):<?php echo h($config['weburl']);?>/product/query/?zlkbmethod=auto&paymethod=<?php echo h($item['alias']);?>&orderid={订单号}</p>
+						<p> 本支付接口同步支付回调地址(第二种):<?php echo h($config['weburl']);?>/query/auto/{订单号}.html</p>
+						<p> 本支付接口异步支付回调地址:<?php echo h($config['weburl']);?>/product/notify/?paymethod=<?php echo h($item['alias']);?></p>
                     </blockquote>
                     <form class="layui-form layui-show" method="post">
                         <div class="layui-form-item">
                             <label for="t_payment" class="layui-form-label">支付渠道</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="t_payment" name="payment" readonly disabled lay-verify="required" autocomplete="off" value="<?php echo $item['payment'];?>" class="layui-input">
+                                <input type="text" id="t_payment" name="payment" readonly disabled lay-verify="required" autocomplete="off" value="<?php echo h($item['payment']);?>" class="layui-input">
                             </div>
                         </div>
                         <div class="layui-form-item">
                             <label for="payname" class="layui-form-label">显示名称</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="payname" name="payname" lay-verify="required" autocomplete="off" value="<?php echo $item['payname'];?>" class="layui-input">
+                                <input type="text" id="payname" name="payname" lay-verify="required" autocomplete="off" value="<?php echo h($item['payname']);?>" class="layui-input">
                             </div>
                         </div>
                         <div class="layui-form-item">
                             <label for="app_id" class="layui-form-label">app_id</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="app_id" name="app_id" required lay-verify="required" autocomplete="off" value="<?php echo $item['app_id'];?>" class="layui-input">
+                                <input type="text" id="app_id" name="app_id" required lay-verify="required" autocomplete="off" value="<?php echo h($item['app_id']);?>" class="layui-input">
                             </div>
                         </div>
 
                         <div class="layui-form-item layui-form-text">
                             <label for="ali_public_key" class="layui-form-label">ali_public_key</label>
                             <div class="layui-input-block">
-                                <textarea placeholder="" id="ali_public_key" name="ali_public_key" lay-verify="required" autocomplete="off" class="layui-textarea" style="height: 80px;"><?php echo $item['ali_public_key'];?></textarea>
+                                <textarea placeholder="" id="ali_public_key" name="ali_public_key" lay-verify="required" autocomplete="off" class="layui-textarea" style="height: 80px;"><?php echo h($item['ali_public_key']);?></textarea>
                             </div>
                         </div>
                         <div class="layui-form-item layui-form-text">
                             <label for="rsa_private_key" class="layui-form-label">rsa_private_key</label>
                             <div class="layui-input-block">
-                                <textarea placeholder="" id="rsa_private_key" name="rsa_private_key" lay-verify="required" autocomplete="off" class="layui-textarea" style="height: 80px;"><?php echo $item['rsa_private_key'];?></textarea>
+                                <textarea placeholder="" id="rsa_private_key" name="rsa_private_key" lay-verify="required" autocomplete="off" class="layui-textarea" style="height: 80px;"><?php echo h($item['rsa_private_key']);?></textarea>
                             </div>
                         </div>
                         <div class="layui-form-item">
@@ -65,7 +65,7 @@
                         </div>
 						<input type="hidden" id="overtime" name="overtime" value="0">
                         <div class="layui-form-item">
-                            <input type="hidden" name="id" value="<?php echo $item['id'];?>">
+                            <input type="hidden" name="id" value="<?php echo h($item['id']);?>">
                             <input type="hidden" name="method" value="edit">
                             <button class="layui-btn" key="set-mine" lay-filter="edit" lay-submit>确认修改</button>
                         </div>

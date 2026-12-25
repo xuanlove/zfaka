@@ -8,8 +8,17 @@ layui.define(['layer', 'form'], function(exports){
 		$(this).attr('src','/Captcha?t=register&n=' + Math.random());
 	});
 
+	function escapeHtml(value) {
+		return String(value == null ? '' : value)
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;')
+			.replace(/'/g, '&#39;');
+	}
+
 	form.verify({
-		passwd: [/^[\S]{6,16}$/,'密码必须6到16位，除空格外的任意字符'],
+		passwd: [/^[\s\S]{6,72}$/,'密码必须为6到72位'],
 		repasswd: function(value){
 			var passwd = $('#L_pass').val();
 			if (value!=passwd) {
@@ -34,7 +43,7 @@ layui.define(['layer', 'form'], function(exports){
 				location.pathname = '/member'
 			} else {
 				$('.loadcode').attr('src','/Captcha?t=register&n=' + Math.random());
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 			}
 		})
 		.fail(function() {

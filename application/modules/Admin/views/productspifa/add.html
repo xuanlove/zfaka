@@ -5,7 +5,7 @@
         <div class="layui-tab layui-tab-brief" lay-filter="email">
             <ul class="layui-tab-title" id="LAY_mine">
                 <li class="" lay-id="info"><a href="/<?php echo ADMIN_DIR;?>/products/">商品管理</a></li>
-				<li lay-id="info"><a href="/<?php echo ADMIN_DIR;?>/productspifa/?id=<?php echo $pid;?>">批发</a></li>
+				<li lay-id="info"><a href="/<?php echo ADMIN_DIR;?>/productspifa/?id=<?php echo h($pid);?>">批发</a></li>
 				<li class="layui-this" lay-id="info">添加批发</li>
                 </li>
             </ul>
@@ -19,13 +19,13 @@
                         <div class="layui-form-item">
                             <label for="name" class="layui-form-label">商品名称</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="name" name="name" disabled readonly autocomplete="off" value="<?php echo $product['name'];?>" class="layui-input">
+                                <input type="text" id="name" name="name" disabled readonly autocomplete="off" value="<?php echo h($product['name']);?>" class="layui-input">
                             </div>
                         </div>
                         <div class="layui-form-item">
                             <label for="price" class="layui-form-label">单价</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="price" name="price" disabled readonly autocomplete="off" value="<?php echo $product['price'];?>" class="layui-input">
+                                <input type="text" id="price" name="price" disabled readonly autocomplete="off" value="<?php echo h($product['price']);?>" class="layui-input">
                             </div>
                         </div>
                         <div class="layui-form-item">
@@ -50,7 +50,7 @@
                         <div class="layui-form-item">
                             <input type="hidden" name="method" value="add">
 							<input type="hidden" name="id" id="id" value="0">
-                            <input type="hidden" name="pid" id="pid" value="<?php echo $pid;?>">
+                            <input type="hidden" name="pid" id="pid" value="<?php echo h($pid);?>">
                             <button class="layui-btn" key="set-mine" lay-filter="edit" lay-submit>确认新增</button>
                         </div>
                     </form>

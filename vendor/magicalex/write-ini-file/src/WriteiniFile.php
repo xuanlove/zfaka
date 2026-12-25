@@ -141,7 +141,8 @@ class WriteiniFile
             }
         } // @codeCoverageIgnore
 
-        return '"'.str_replace('"', '\"', $value).'"';
+        $value = str_replace(array("\r", "\n"), '', (string) $value);
+        return '"'.str_replace(array('\\', '"'), array('\\\\', '\\"'), $value).'"';
     }
 
     /**

@@ -1,9 +1,6 @@
 <?php
 /**
  * File: M_Config.php
- * Functionality: 配置 model
- * Author: 资料空白
- * Date: 2015-9-4
  */
 
 class M_Config extends Model
@@ -15,64 +12,64 @@ class M_Config extends Model
 		parent::__construct();
 	}
 
-	/**
-	 * 获取配置文件
-	 * @param string $roleid
-	 * @param string $password
-	 * @return params on success or 0 or failure
-	 */
-	public function getConfig($new=0)
+	public function getConfig($new = 0)
 	{
-		$data = $config = array();
-		$file_path=TEMP_PATH ."/config.json";
-		if(file_exists($file_path) AND !$new){
-			$data = json_decode(file_get_contents($file_path),true);
+		$file_path = TEMP_PATH . 'config.json';
+		$cachedConfig = array();
+		$cacheValid = false;
+
+		if (file_exists($file_path) && !$new) {
+			$data = json_decode((string)@file_get_contents($file_path), true);
+			if (is_array($data) && isset($data['config']) && is_array($data['config']) && !empty($data['config'])) {
+				$cachedConfig = $data['config'];
+				if (isset($data['expire_time']) && $data['expire_time'] > time()) {
+					$cacheValid = true;
+				}
+			}
 		}
-	
-		//取旧值
-		if(!empty($data) AND isset($data['config']) AND (isset($data['expire_time']) AND $data['expire_time'] > time())){
-			$config =$data['config'];
+
+		if ($cacheValid) {
+			return $cachedConfig;
 		}
-		if (empty($config) OR $new){
-    		$data['config'] = $config = $this->_getData();
-    		$data['expire_time'] = time() + 600;
-			file_put_contents($file_path,json_encode($data));
-    	}
-		
-		return $config;
-	} 
+
+		$config = $this->_getData();
+		if (is_array($config) && !empty($config)) {
+			$this->writeJsonCache($file_path, array('config' => $config, 'expire_time' => time() + 600));
+			return $config;
+		}
+
+		// 数据库异常或读到空集时绝不缓存空配置造成安全开关 fail-open，优先回退旧缓存
+		if (!empty($cachedConfig)) {
+			return $cachedConfig;
+		}
+		return array();
+	}
 
 	private function _getData()
 	{
 		$result = $this->Select();
 		$config = array();
-		if(!empty($result)){
-			foreach($result AS $i){
-				$config[$i['name']]=htmlspecialchars_decode($i['value'],ENT_QUOTES);
+		if (is_array($result) && !empty($result)) {
+			foreach ($result as $i) {
+				// 兼容历史入库时做过一次 htmlspecialchars 的数据；模板输出端统一用 h() 转义
+				$config[$i['name']] = htmlspecialchars_decode((string)$i['value'], ENT_QUOTES);
 			}
 		}
-
 		return $config;
 	}
 
-	//批量修改配置－暂未使用，保留
 	public function setConfig($params)
 	{
-		if(is_array($params) AND !empty($params)){
-			$sql='UPDATE `xbsr_config` SET value = CASE name';
-			$keys='';
-			foreach($params AS $key=>$value){
-				$value=htmlspecialchars($value , ENT_QUOTES);
-				$sql.=" WHEN '{$key}' THEN '{$value}'";
-				$keys.="'{$key}',";
-			}
-			$keys=rtrim($keys, ",");
-			$sql.=" END WHERE name IN ({$keys})";
-			$this->Query($sql);
-			$this->getConfig(1);
-			return true;
-		}else{
+		if (!is_array($params) || empty($params)) {
 			return false;
 		}
+		$ok = true;
+		foreach ($params as $key => $value) {
+			if (!is_string($key) || !preg_match('/^[a-zA-Z0-9_]+$/', $key)) continue;
+			$u = $this->Where(array('name' => $key))->UpdateOne(array('value' => (string)$value, 'updatetime' => time()));
+			if ($u === false) $ok = false;
+		}
+		$this->getConfig(1);
+		return $ok;
 	}
 }

@@ -1,9 +1,6 @@
 <?php
 /**
  * File: M_Payment.php
- * Functionality: 支付设置 model
- * Author: 资料空白
- * Date: 2015-9-4
  */
 
 class M_Payment extends Model
@@ -16,41 +13,76 @@ class M_Payment extends Model
 	}
 
 	/**
-	 * 获取参数配置文件
-	 * @param string $roleid
-	 * @param string $password
-	 * @return params on success or 0 or failure
+	 * 前台可用支付渠道（active=1），按 alias 索引
 	 */
-	public function getConfig($new=0)
+	public function getConfig($new = 0)
 	{
-		$data = $config = array();
-			$file_path=TEMP_PATH ."/payment.json";
-			if(file_exists($file_path) AND !$new){
-				$data = json_decode(file_get_contents($file_path),true);
+		$all = $this->getAllByAlias($new);
+		$config = array();
+		foreach ($all as $alias => $row) {
+			if (!empty($row['active'])) {
+				$config[$alias] = $row;
 			}
-		//取旧值
-		if(!empty($data) AND isset($data['config']) AND (isset($data['expire_time']) AND $data['expire_time'] > time())){
-			$config =$data['config'];
 		}
-
-		if (empty($config) OR $new){
-    		$data['config'] = $config = $this->_getData();
-    		$data['expire_time'] = time() + 600;
-			file_put_contents($file_path,json_encode($data));
-    	}
-		
-
 		return $config;
 	}
 
-	private function _getData()
+	/**
+	 * 回调专用：按 alias 获取支付配置（含已停用的渠道，避免渠道临时关闭导致在途支付回调被拒）
+	 */
+	public function getNotifyConfig($alias)
 	{
-		$_config = array();
-		$result=$this->Where(array('active'=>1))->Select();
-		foreach($result AS $i){
-			$k=$i['alias'];
-			$_config[$k]=$i;
+		if (!is_string($alias) || !preg_match('/^[a-zA-Z0-9_]+$/', $alias)) {
+			return array();
 		}
-		return $_config;
-	}    
+		$all = $this->getAllByAlias(0);
+		return isset($all[$alias]) ? $all[$alias] : array();
+	}
+
+	public function getAllByAlias($new = 0)
+	{
+		$file_path = TEMP_PATH . 'payment_all.json';
+		$cached = array();
+		$cacheValid = false;
+
+		if (file_exists($file_path) && !$new) {
+			$data = json_decode((string)@file_get_contents($file_path), true);
+			if (is_array($data) && isset($data['config']) && is_array($data['config']) && !empty($data['config'])) {
+				$cached = $data['config'];
+				if (isset($data['expire_time']) && $data['expire_time'] > time()) {
+					$cacheValid = true;
+				}
+			}
+		}
+		if ($cacheValid) {
+			return $cached;
+		}
+
+		$config = $this->_getAllData();
+		if (is_array($config) && !empty($config)) {
+			$this->writeJsonCache($file_path, array('config' => $config, 'expire_time' => time() + 600));
+			// 清理旧版明文支付配置缓存文件，避免遗留
+			if (file_exists(TEMP_PATH . 'payment.json')) {
+				@unlink(TEMP_PATH . 'payment.json');
+			}
+			return $config;
+		}
+		if (!empty($cached)) {
+			return $cached;
+		}
+		// 兜底清理旧的 payment.json 缓存命名习惯差异
+		return array();
+	}
+
+	private function _getAllData()
+	{
+		$result = $this->Select();
+		$map = array();
+		if (is_array($result)) {
+			foreach ($result as $i) {
+				$map[$i['alias']] = $i;
+			}
+		}
+		return $map;
+	}
 }

@@ -21,7 +21,7 @@
                                     <option value="0"></option>
                                     <?php if(!empty($products_type)):?>
                                     <?php foreach($products_type AS $type):?>
-                                    <option value="<?php echo $type['id'];?>"><?php echo $type['name'];?></option>
+                                    <option value="<?php echo h($type['id']);?>"><?php echo h($type['name']);?></option>
                                     <?php endforeach;?>
                                     <?php endif;?>
                                 </select>

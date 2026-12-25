@@ -1,0 +1,8 @@
+# ZFAKA: 站点运行目录必须指向 public/，若误将根目录作为 Web 根目录则拒绝一切直接访问以保护源码与配置
+<IfModule mod_authz_core.c>
+Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+Order Allow,Deny
+Deny from all
+</IfModule>

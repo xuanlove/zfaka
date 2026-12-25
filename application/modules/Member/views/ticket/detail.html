@@ -11,11 +11,11 @@
                     <div class="site-text">
                         <blockquote class="site-text layui-elem-quote">
                             <p>
-                                <?php echo $items['subject'];?>
+                                <?php echo h(isset($items['subject']) ? $items['subject'] : '');?>
                             </p>
                         </blockquote>
                         <p>
-                            <?php echo $items['content'];?>
+                            <?php echo nl2br(h(isset($items['content']) ? $items['content'] : ''));?>
                         </p>
                     </div>
                 </div>

@@ -11,9 +11,7 @@ class IndexController extends AdminBasicController
 	private $github_url = "https://api.github.com/repos/zfaka-plus/zfaka/releases";
 	private $remote_version = '';
 	private $m_order;
-	private $versiondomain = "ver.zfaka.sql.pub";
-	#public $remote_package = '';
-	
+
     public function init()
     {
         parent::init();
@@ -28,7 +26,7 @@ class IndexController extends AdminBasicController
 				return FALSE;
 			}else{
 				$version = @file_get_contents(INSTALL_LOCK);
-				$version = str_replace(array("\r","\n","\t"), "", $version);
+				$version = str_replace(array("\r","\n","\t"), "", (string)$version);
 				$version = strlen(trim($version))>0?$version:'1.0.0';
 				if(version_compare(trim($version), trim(VERSION), '<' )){
 					$this->redirect("/install/upgrade");
@@ -37,10 +35,10 @@ class IndexController extends AdminBasicController
 					//这里要查询待处理的订单
 					$data = array();
 					$field = array('id','orderid','email','productname','addtime','status','paymoney','number');
-					$where = array('isdelete'=>0);
-					$where1 = "status = 1 or status = 3";
-					$order = $this->m_order->Field($field)->Where($where)->Where($where1)->Order(array('id'=>'DESC'))->Select();
-					$data['order'] = $order;
+					$order = $this->m_order->Field($field)->Where(array('isdelete'=>0))
+						->Where('(status = ? OR status = ?)', array(1, 3))
+						->Order(array('id'=>'DESC'))->Select();
+					$data['order'] = is_array($order) ? $order : array();
 					$this->getView()->assign($data);
 				}
 			}
@@ -57,18 +55,24 @@ class IndexController extends AdminBasicController
 			Helper::response($data);
         }
 		$method = $this->getPost('method',false);
-		if($method AND $method=='updatecheck'){
+		if(is_string($method) AND $method=='updatecheck'){
+			$csrf_token = $this->getPost('csrf_token', false);
 			if ($this->VerifyCsrfToken($csrf_token)) {
 				$up_version = $this->getSession('up_version');
-				if(!$up_version){
+				if (!is_string($up_version) || !preg_match('/^\d+\.\d+\.\d+$/', $up_version)) {
 					$up_version = $this->_getUpdateVersion();
 					$this->setSession('up_version',$up_version);
 				}
-				if(version_compare(trim(VERSION), trim($up_version), '<' )){
-					$params = array('update'=>1,'url'=>$this->github_url,'zip'=>"https://github.com/zfaka-plus/zfaka/archive/{$up_version}.zip");
+				if(preg_match('/^\d+\.\d+\.\d+$/', (string)$up_version) && version_compare(trim(VERSION), trim($up_version), '<' )){
+					$params = array(
+						'update'=>1,
+						'url'=>$this->github_url,
+						'remote_version'=>$up_version,
+						'zip'=>"https://github.com/zfaka-plus/zfaka/archive/refs/tags/{$up_version}.zip"
+					);
 					$data = array('code' => 1, 'msg' => '有更新','data'=>$params);
 				}else{
-					$params = array('update'=>0,'url'=>$this->github_url,'remote_version'=>$this->remote_version);
+					$params = array('update'=>0,'url'=>$this->github_url,'remote_version'=>$up_version);
 					$data = array('code' => 1, 'msg' => '没有更新','data'=>$params);
 				}
 			} else {
@@ -84,53 +88,69 @@ class IndexController extends AdminBasicController
 	{
 		$version = VERSION;
 		try{
-			$version_json= $this->_get_url_contents($this->github_url);
-			$latest_version = json_decode($version_json,true)[0];
-			$version = $latest_version['tag_name'];
-			if($version<=0){
-				$version = str_replace('"','',json_decode(file_get_contents("http://dns.alidns.com/resolve?name=".$this->versiondomain."&type=16"),TRUE)['Answer']['0']['data']);
+			$version_json = $this->_get_url_contents($this->github_url);
+			if (is_string($version_json) && $version_json !== '') {
+				$releases = json_decode($version_json, true);
+				if (is_array($releases)) {
+					foreach ($releases as $rel) {
+						if (!is_array($rel) || empty($rel['tag_name']) || !is_string($rel['tag_name'])) {
+							continue;
+						}
+						if (!empty($rel['draft'])) {
+							continue;
+						}
+						if (preg_match('/^[vV]?(\d+\.\d+\.\d+)$/', trim($rel['tag_name']), $m)) {
+							$version = $m[1];
+							break;
+						}
+					}
+				}
 			}
-			
-		} catch(\Exception $e) {
-			$version = str_replace('"','',json_decode(file_get_contents("http://dns.alidns.com/resolve?name=".$this->versiondomain."&type=16"),TRUE)['Answer']['0']['data']);
+		} catch (\Throwable $e) {
+			$version = VERSION;
+		}
+		if (!is_string($version) || !preg_match('/^\d+\.\d+\.\d+$/', $version)) {
+			$version = VERSION;
 		}
 		return $version;
 	}
-	
+
 	private function _get_url_contents($url,$params='')
 	{
-		if(is_array($params) AND !empty($params)){
-			$url .= "?";
-			foreach ( $params as $field => $data ){
-				$url .= "{$field}=". $data ."&";
-			}
-			$url = substr( $url, 0, 0 - 1 );	
+		if (!is_string($url) || !filter_var($url, FILTER_VALIDATE_URL)) {
+			return false;
 		}
- 
-		$ip = rand(1,255).".".rand(1,255).".".rand(1,255).".".rand(1,255).""; 
-		$headers=array();
-		$headers['Accept-Language'] = "zh-CN,zh;q=0.8,en-US;q=0.5,en;q=0.3";
-		$headers['User-Agent'] = "Mozilla/5.0 (Windows NT 6.1; rv:38.0) Gecko/20100101 Firefox/38.0";
-		$headers['X-FORWARDED-FOR'] =$ip;
-		$headers['CLIENT-IP'] =$ip;
-		$headerArr = array(); 
-		foreach( $headers as $n => $v ) { 
-			$headerArr[] = $n .':' . $v;  
-		}	
- 
+		if (strtolower((string)parse_url($url, PHP_URL_SCHEME)) !== 'https') {
+			return false;
+		}
+		if(is_array($params) AND !empty($params)){
+			$url .= (strpos($url, '?') !== false ? '&' : '?') . http_build_query($params);
+		}
+
 		$ch = curl_init();
-		curl_setopt($ch, CURLOPT_REFERER, "http://www.baidu.com/");  
-		curl_setopt($ch, CURLOPT_AUTOREFERER, 1 ); // 自动设置Referer  
-		curl_setopt($ch, CURLOPT_HTTPHEADER , $headerArr );  //构造IP
 		curl_setopt($ch, CURLOPT_URL, $url);
-		curl_setopt($ch, CURLOPT_TIMEOUT, 120 ); // 设置超时限制防止死循环  
-		curl_setopt($ch, CURLOPT_HEADER, 1 ); // 显示返回的Header区域内容  
-		curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1 ); // 获取的信息以文件流的形式返回  	
-		curl_setopt($ch, CURLOPT_FOLLOWLOCATION,1);
-		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, FALSE);
-		curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, FALSE);
-		$html =  curl_exec($ch);
+		curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+		curl_setopt($ch, CURLOPT_HEADER, 0);
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+		curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+		curl_setopt($ch, CURLOPT_MAXREDIRS, 3);
+		if (defined('CURLOPT_PROTOCOLS') && defined('CURLPROTO_HTTPS')) {
+			curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS);
+			curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTPS);
+		}
+		curl_setopt($ch, CURLOPT_USERAGENT, 'ZFAKA-Updater/' . VERSION);
+		curl_setopt($ch, CURLOPT_HTTPHEADER, array('Accept: application/vnd.github+json', 'Accept-Language: zh-CN,zh;q=0.8'));
+		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+		curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+		$html = curl_exec($ch);
+		$errno = curl_errno($ch);
+		$code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 		curl_close($ch);
+
+		if ($errno !== 0 || !is_string($html) || $code < 200 || $code >= 300) {
+			return false;
+		}
 		return $html;
 	}
 }

@@ -24,7 +24,7 @@ class LoginController extends MemberBasicController
             $this->redirect("/member/");
             return FALSE;
         }
-		if(isset($this->config['loginswitch']) AND $this->config['loginswitch']<1){
+		if (empty($this->config['loginswitch']) || (int)$this->config['loginswitch'] < 1) {
             $this->redirect("/product/");
             return FALSE;
 		}
@@ -32,61 +32,58 @@ class LoginController extends MemberBasicController
 		$data['title'] = "登录";
         $this->getView()->assign($data);
     }
-	
-	
+
 	public function ajaxAction()
 	{
-		if(isset($this->config['loginswitch']) AND $this->config['loginswitch']<1){
-			$data = array('code' => 1000, 'msg' => '本系统关闭登录功能');
-			Helper::response($data);
+		if (empty($this->config['loginswitch']) || (int)$this->config['loginswitch'] < 1) {
+			Helper::response(array('code' => 1000, 'msg' => '本系统关闭登录功能'));
 		}
-		$email    = $this->getPost('email',false);
-		$password = $this->getPost('password');
-		
-		//fix
-		//$password_string = new \Safe\MyString($password);
-		//$password = $password_string->trimall()->qufuhao()->getValue();
-		
-		$csrf_token = $this->getPost('csrf_token', false);
-		
-		if($email AND $password AND $csrf_token){
-			if ($this->VerifyCsrfToken($csrf_token)) {
-				$email = strtolower($email);
-				if(isEmail($email)){
-					if(isset($this->config['yzmswitch']) AND $this->config['yzmswitch']>0){
-						$vercode = $this->getPost('vercode');
-						if($vercode){
-							if(strtolower($this->getSession('loginCaptcha')) == strtolower($vercode)){
-								$this->unsetSession('loginCaptcha');
-							}else{
-								$data=array('code'=>1004,'msg'=>'图形验证码错误');
-								Helper::response($data);
-							}
-						}else{
-							$data = array('code' => 1000, 'msg' => '丢失参数');
-							Helper::response($data);
-						}
-					}
 
-					$checkUser = $this->m_user->checkLogin($email,$password);
-					if($checkUser){
-						//写入登录日志 
-						$m=array('userid'=>$checkUser['id'],'ip'=>getClientIP(),'addtime'=>time());
-						$this->m_user_login_logs->Insert($m);
-						$data = array('code' => 1, 'msg' =>'success');
-					}else{
-						$data = array('code' => 1002, 'msg' =>'账户密码错误');
-					}
-				}else{
-					 $data = array('code' => 1003, 'msg' => '邮箱账户有误!');
-				}
-			} else {
-                $data = array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!');
-            }
-		}else{
-			$data = array('code' => 1000, 'msg' => '丢失参数');
+		$csrf_token = $this->getPost('csrf_token', false);
+		if (!is_string($csrf_token) || $csrf_token === '' || !$this->VerifyCsrfToken($csrf_token)) {
+			Helper::response(array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!'));
+		}
+
+		$emailRaw = $this->getPost('email', false);
+		$email = is_string($emailRaw) ? strtolower(trim($emailRaw)) : '';
+		$password = $this->getPost('password', false);
+
+		if ($email === '' || !is_string($password) || $password === '') {
+			Helper::response(array('code' => 1000, 'msg' => '丢失参数'));
+		}
+		if (!isEmail($email)) {
+			Helper::response(array('code' => 1003, 'msg' => '邮箱账户有误!'));
+		}
+
+		if ($this->isRateLimited('member_login', 10, 600, $email) || $this->isRateLimited('member_login_ip', 30, 600)) {
+			Helper::response(array('code' => 1005, 'msg' => '登录失败次数过多，请10分钟后再试'));
+		}
+
+		if (isset($this->config['yzmswitch']) && (int)$this->config['yzmswitch'] > 0) {
+			if (!$this->checkCaptcha('login')) {
+				Helper::response(array('code' => 1004, 'msg' => '图形验证码错误'));
+			}
+		}
+
+		$checkUser = $this->m_user->checkLogin($email, $password);
+		if (is_array($checkUser) && !empty($checkUser)) {
+			$this->resetRateLimit('member_login', $email);
+			$m = array(
+				'userid' => (int)$checkUser['id'],
+				'ip' => substr((string)getClientIP(), 0, 45),
+				'addtime' => time()
+			);
+			$logResult = $this->m_user_login_logs->Insert($m);
+			if ($logResult === false) {
+				error_log('Member login log insert failed for userid ' . (int)$checkUser['id']);
+			}
+			$data = array('code' => 1, 'msg' => 'success');
+		} else {
+			$this->hitRateLimit('member_login', 600, $email);
+			$this->hitRateLimit('member_login_ip', 600);
+			$data = array('code' => 1002, 'msg' => '账户密码错误');
 		}
 		Helper::response($data);
 	}
-	
+
 }

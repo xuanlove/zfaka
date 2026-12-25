@@ -28,7 +28,7 @@ class ProductscardController extends AdminBasicController
 
 		$data = array();
 		$products = $this->m_products->Where(array('isdelete'=>0))->Order(array('sort_num'=>'DESC'))->Select();
-		$data['products'] = $products;
+		$data['products'] = is_array($products) ? $products : array();
 		$this->getView()->assign($data);
     }
 
@@ -39,39 +39,61 @@ class ProductscardController extends AdminBasicController
             $data = array('code' => 1000, 'msg' => '请登录');
 			Helper::response($data);
         }
-		
-		$card = $this->get('card',false);
-		$active = $this->get('active');
-		$pid = $this->get('pid');
-        //查询条件
-        $get_params = [
-            'card' => $card,
-			'active' => $active,
-			'pid' => $pid,
-        ];   
-        $where = $this->conditionSQL($get_params);
-		$where1 = $this->conditionSQL($get_params,'p1.');
-		
-		$page = $this->get('page');
-		$page = is_numeric($page) ? $page : 1;
-		
-		$limit = $this->get('limit');
-		$limit = is_numeric($limit) ? $limit : 10;
-		
-		$total=$this->m_products_card->Where(array('isdelete'=>0))->Where($where)->Total();
-		
+
+		$cardRaw = $this->get('card', false);
+		$activeRaw = $this->get('active', false);
+		$pidRaw = $this->get('pid', false);
+
+		$card = is_string($cardRaw) ? trim($cardRaw) : '';
+		if (function_exists('mb_substr')) {
+			$card = mb_substr($card, 0, 100, 'UTF-8');
+		} else {
+			$card = substr($card, 0, 100);
+		}
+		$active = is_numeric($activeRaw) ? (int)$activeRaw : -1;
+		$pid = is_numeric($pidRaw) ? (int)$pidRaw : 0;
+
+		$conds = array('p1.isdelete = 0');
+		$bind = array();
+		if ($card !== '') {
+			$conds[] = 'p1.card LIKE :card';
+			$bind['card'] = '%' . $card . '%';
+		}
+		if ($active >= 0) {
+			$conds[] = 'p1.active = :active';
+			$bind['active'] = $active;
+		}
+		if ($pid > 0) {
+			$conds[] = 'p1.pid = :pid';
+			$bind['pid'] = $pid;
+		}
+		$whereSql = implode(' AND ', $conds);
+
+		$page = (int)$this->get('page', false);
+		$page = $page >= 1 ? $page : 1;
+
+		$limit = (int)$this->get('limit', false);
+		if ($limit < 1 || $limit > 100) {
+			$limit = 10;
+		}
+
+		$countSql = "SELECT COUNT(*) AS total FROM `t_products_card` AS p1 WHERE {$whereSql}";
+		$countRes = $this->m_products_card->Query($countSql, $bind);
+		$total = (is_array($countRes) && isset($countRes[0]['total'])) ? (int)$countRes[0]['total'] : 0;
+
         if ($total > 0) {
-            if ($page > 0 && $page < (ceil($total / $limit) + 1)) {
-                $pagenum = ($page - 1) * $limit;
-            } else {
-                $pagenum = 0;
-            }
-			
-            $limits = "{$pagenum},{$limit}";
-			$sql ="SELECT p1.*,p2.name FROM `t_products_card` as p1 left join `t_products` as p2 on p1.pid=p2.id Where p1.isdelete=0 and {$where1} Order by p1.id desc LIMIT {$limits}";
-			$items=$this->m_products_card->Query($sql);
-			
-            if (empty($items)) {
+			$maxPage = (int)ceil($total / $limit);
+			if ($page <= $maxPage) {
+				$pagenum = ($page - 1) * $limit;
+			} else {
+				$pagenum = 0;
+			}
+
+			$limits = (int)$pagenum . ',' . (int)$limit;
+			$sql = "SELECT p1.*,p2.name FROM `t_products_card` as p1 left join `t_products` as p2 on p1.pid=p2.id WHERE {$whereSql} Order by p1.id desc LIMIT {$limits}";
+			$items = $this->m_products_card->Query($sql, $bind);
+
+            if (!is_array($items) || empty($items)) {
                 $data = array('code'=>1002,'count'=>0,'data'=>array(),'msg'=>'无数据');
             } else {
                 $data = array('code'=>0,'count'=>$total,'data'=>$items,'msg'=>'有数据');
@@ -81,7 +103,7 @@ class ProductscardController extends AdminBasicController
         }
 		Helper::response($data);
 	}
-	
+
     public function addAction()
     {
         if ($this->AdminUser==FALSE AND empty($this->AdminUser)) {
@@ -89,11 +111,11 @@ class ProductscardController extends AdminBasicController
             return FALSE;
         }
 		$data = array();
-		
+
 		$order = array('sort_num' => 'DESC');
 		$products_type = $this->m_products_type->Where(array('active'=>1,'isdelete'=>0))->Order($order)->Select();
-		$data['products_type'] = $products_type;
-		
+		$data['products_type'] = is_array($products_type) ? $products_type : array();
+
 		$this->getView()->assign($data);
     }
 
@@ -104,14 +126,14 @@ class ProductscardController extends AdminBasicController
             return FALSE;
         }
 		$data = array();
-		
+
 		$order = array('sort_num' => 'DESC');
 		$products_type = $this->m_products_type->Where(array('active'=>1,'isdelete'=>0))->Order($order)->Select();
-		$data['products_type'] = $products_type;
-		
+		$data['products_type'] = is_array($products_type) ? $products_type : array();
+
 		$this->getView()->assign($data);
-    }	
-	
+    }
+
 	public function addajaxAction()
 	{
         if ($this->AdminUser==FALSE AND empty($this->AdminUser)) {
@@ -119,67 +141,73 @@ class ProductscardController extends AdminBasicController
 			Helper::response($data);
         }
 		$method = $this->getPost('method',false);
-		$pid = $this->getPost('pid',false);
-		$card = $this->getPost('card',false);
-		$csrf_token = $this->getPost('csrf_token', false);
-		
-		$data = array();
-		
-		if($method AND $pid AND $card AND $csrf_token){
-			if ($this->VerifyCsrfToken($csrf_token)) {
-				if($method == 'add'){
-					$card = getRawText($card,false);
-					$m=array(
-						'pid'=>$pid,
-						'card'=>$card,
-						'addtime'=>time(),
-					);
-					$u = $this->m_products_card->Insert($m);
-					if($u){
-						//新增商品数量
-						$qty_m = array('qty' => 'qty+1');
-						$this->m_products->Where(array('id'=>$pid,'stockcontrol'=>1))->Update($qty_m,TRUE);
-						$data = array('code' => 1, 'msg' => '新增成功');
-					}else{
-						$data = array('code' => 1003, 'msg' => '新增失败');
-					}
-				}elseif($method == 'addplus'){
-					//开始处理
-					$m = array();
-					$huiche=array("\n","\r");
-					$replace='\r\n';
-					$newTxtFileData=str_replace($huiche,$replace,$card); 
-					$newTxtFileData_array = explode($replace,$newTxtFileData);
-					foreach($newTxtFileData_array AS $line){
-						if(strlen($line)>0){
-							$line = getRawText($line,false);
-							$m[]=array('pid'=>$pid,'card'=>$line,'addtime'=>time());
-						}
-					}
-					if(!empty($m)){
-						$u = $this->m_products_card->MultiInsert($m);
-						if($u){
-							//增加商品数量
-							$addNum = count($m);
-							$qty_m = array('qty' => 'qty+'.$addNum);
-							$this->m_products->Where(array('id'=>$pid,'stockcontrol'=>1))->Update($qty_m,TRUE);
-							$data = array('code' => 1, 'msg' => '成功');
-						}else{
-							$data = array('code' => 1004, 'msg' => '失败');
-						}
-					}else{
-						$data = array('code' => 1003, 'msg' => '没有卡密存在','data'=>array());
-					}
-				}else{
-					$data = array('code' => 1002, 'msg' => '未知方法');
-				}
-			} else {
-                $data = array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!');
-            }
-		}else{
-			$data = array('code' => 1000, 'msg' => '丢失参数');
+		$pid = (int)$this->getPost('pid',false);
+		$cardRaw = $this->getPost('card',false);
+
+		if (!is_string($method) || !in_array($method, array('add', 'addplus'), true)) {
+			Helper::response(array('code' => 1002, 'msg' => '未知方法'));
 		}
-		Helper::response($data);
+		if (!$this->VerifyCsrfToken()) {
+			Helper::response(array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!'));
+		}
+		if ($pid <= 0 || !is_string($cardRaw) || trim($cardRaw) === '') {
+			Helper::response(array('code' => 1000, 'msg' => '丢失参数'));
+		}
+		$product = $this->m_products->Where(array('id' => $pid, 'isdelete' => 0))->SelectOne();
+		if (!is_array($product) || empty($product)) {
+			Helper::response(array('code' => 1001, 'msg' => '商品不存在'));
+		}
+
+		if ($method === 'add') {
+			$line = $this->cleanCardLine($cardRaw);
+			if ($line === '') {
+				Helper::response(array('code' => 1003, 'msg' => '卡密内容无效'));
+			}
+			$rows = array(array('pid'=>$pid, 'card'=>$line, 'addtime'=>time()));
+		} else {
+			$lines = preg_split('/\r\n|\r|\n/', $cardRaw);
+			$rows = array();
+			if (is_array($lines)) {
+				$now = time();
+				foreach ($lines as $line) {
+					$clean = $this->cleanCardLine($line);
+					if ($clean !== '') {
+						$rows[] = array('pid'=>$pid, 'card'=>$clean, 'addtime'=>$now);
+					}
+				}
+			}
+		}
+
+		if (empty($rows)) {
+			Helper::response(array('code' => 1003, 'msg' => '没有卡密存在', 'data'=>array()));
+		}
+
+		$totalCount = count($rows);
+		if ($totalCount > 50000) {
+			Helper::response(array('code' => 1004, 'msg' => '单次添加卡密数量过多，请分批添加', 'data'=>array()));
+		}
+
+		if (!$this->m_products_card->beginTransaction()) {
+			Helper::response(array('code' => 1004, 'msg' => '开启事务失败', 'data'=>array()));
+		}
+		try {
+			foreach (array_chunk($rows, 500) as $chunk) {
+				if ($this->m_products_card->MultiInsert($chunk) === false) {
+					throw new \RuntimeException('Insert cards failed');
+				}
+			}
+			$qtyUp = $this->m_products->Where(array('id'=>$pid,'stockcontrol'=>1))->Update(array('qty' => 'qty+' . (int)$totalCount), true);
+			if ($qtyUp === false) {
+				throw new \RuntimeException('Update qty failed');
+			}
+			if (!$this->m_products_card->commit()) {
+				throw new \RuntimeException('Commit failed');
+			}
+			Helper::response(array('code' => 1, 'msg' => $method === 'add' ? '新增成功' : '成功'));
+		} catch (\Throwable $e) {
+			$this->m_products_card->rollBack();
+			Helper::response(array('code' => 1004, 'msg' => '操作失败', 'data'=>array()));
+		}
 	}
 
 	public function deleteAction()
@@ -188,82 +216,114 @@ class ProductscardController extends AdminBasicController
             $data = array('code' => 1000, 'msg' => '请登录');
 			Helper::response($data);
         }
-		$id = $this->get('id',false);
-		$csrf_token = $this->getPost('csrf_token', false);
-		
-		$data = array();
-		
-		if($csrf_token){
-			if ($this->VerifyCsrfToken($csrf_token)) {
-				if($id AND is_numeric($id) AND $id>0){
-					$delete = $this->m_products_card->UpdateByID(array('isdelete'=>1),$id);
-					if($delete){
-						//减少商品数量
-						$cards = $this->m_products_card->SelectByID('pid',$id);
-						$qty_m = array('qty' => 'qty-1');
-						$this->m_products->Where(array('id'=>$cards['pid'],'stockcontrol'=>1))->Update($qty_m,TRUE);
-						$data = array('code' => 1, 'msg' => '成功');
-					}else{
-						$data = array('code' => 1003, 'msg' => '删除失败');
-					}
-				}else{
-					$ids = json_decode($id,true);
-					if(isset($ids['ids']) AND !empty($ids['ids'])){
-						$idss = implode(",",$ids['ids']);
-						$where = "id in ({$idss})";
-						$delete = $this->m_products_card->Where($where)->Update(array('isdelete'=>1));
-						if($delete){
-							foreach($ids['ids'] AS $idd){
-								//减少商品数量
-								$cards = $this->m_products_card->SelectByID('pid',$idd);
-								$qty_m = array('qty' => 'qty-1');
-								$this->m_products->Where(array('id'=>$cards['pid'],'stockcontrol'=>1))->Update($qty_m,TRUE);
-							}
-							$data = array('code' => 1, 'msg' => '成功');
-						}else{
-							$data = array('code' => 1003, 'msg' => '删除失败');
-						}
-					}else{
-						$data = array('code' => 1000, 'msg' => '请选中需要删除的卡密');
+
+		if (!$this->VerifyCsrfToken()) {
+			Helper::response(array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!'));
+		}
+
+		$idPost = $this->getPost('id', false);
+		$idParam = ($idPost !== null && $idPost !== '') ? $idPost : $this->get('id', false);
+
+		$intIds = array();
+		if (is_numeric($idParam) && (int)$idParam > 0) {
+			$intIds = array((int)$idParam);
+		} elseif (is_string($idParam) && $idParam !== '') {
+			$decoded = json_decode($idParam, true);
+			if (is_array($decoded) && isset($decoded['ids']) && is_array($decoded['ids'])) {
+				foreach ($decoded['ids'] as $v) {
+					if (is_numeric($v) && (int)$v > 0) {
+						$intIds[] = (int)$v;
 					}
 				}
-			} else {
-                $data = array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!');
-            }
-		}else{
-			$data = array('code' => 1000, 'msg' => '丢失参数');
+			}
 		}
-		Helper::response($data);
+		$intIds = array_values(array_unique($intIds));
+		if (empty($intIds)) {
+			Helper::response(array('code' => 1000, 'msg' => '请选中需要删除的卡密'));
+		}
+		if (count($intIds) > 5000) {
+			$intIds = array_slice($intIds, 0, 5000);
+		}
+
+		// 仅允许删除未使用(active=0)且未删除(isdelete=0)的卡密，事务内行锁确保库存扣减与实际删除一致
+		if (!$this->m_products_card->beginTransaction()) {
+			Helper::response(array('code' => 1003, 'msg' => '开启事务失败'));
+		}
+
+		try {
+			$deletedAny = false;
+			foreach (array_chunk($intIds, 500) as $idChunk) {
+				$candidates = $this->m_products_card->Field(array('id', 'pid'))
+					->Where(array('id' => $idChunk, 'active' => 0, 'isdelete' => 0))
+					->ForUpdate()->Select();
+				if (!is_array($candidates) || empty($candidates)) {
+					continue;
+				}
+
+				$byPid = array();
+				foreach ($candidates as $row) {
+					$p = (int)$row['pid'];
+					$byPid[$p][] = (int)$row['id'];
+				}
+
+				foreach ($byPid as $pid => $cardIds) {
+					$affected = $this->m_products_card->Where(array('id' => $cardIds, 'active' => 0, 'isdelete' => 0))
+						->Update(array('isdelete' => 1));
+					if ($affected === false) {
+						throw new \RuntimeException('Delete card failed');
+					}
+					$dec = (int)$affected;
+					if ($dec > 0) {
+						$deletedAny = true;
+						// 带下界保护扣减商品库存，避免扣成负数
+						$uq = $this->m_products->Where(array('id' => (int)$pid, 'stockcontrol' => 1))
+							->Where('qty >= ?', array($dec))
+							->Update(array('qty' => 'qty-' . $dec), true);
+						if ($uq === false) {
+							throw new \RuntimeException('Deduct stock failed');
+						}
+					}
+				}
+			}
+
+			if (!$deletedAny) {
+				$this->m_products_card->rollBack();
+				Helper::response(array('code' => 1003, 'msg' => '无可删除的未使用卡密（已使用或已删除的卡密不可删除）'));
+			}
+
+			if (!$this->m_products_card->commit()) {
+				throw new \RuntimeException('Commit failed');
+			}
+			Helper::response(array('code' => 1, 'msg' => '成功'));
+		} catch (\Throwable $e) {
+			$this->m_products_card->rollBack();
+			Helper::response(array('code' => 1003, 'msg' => '删除失败'));
+		}
 	}
-	
+
 	public function deleteemptyAction()
 	{
         if ($this->AdminUser==FALSE AND empty($this->AdminUser)) {
             $data = array('code' => 1000, 'msg' => '请登录');
 			Helper::response($data);
         }
-		$method = $this->get('method',false);
-		$csrf_token = $this->getPost('csrf_token', false);
-		
-		$data = array();
-		
-		if($method AND $csrf_token){
-			if ($this->VerifyCsrfToken($csrf_token)) {
-				if($method =="empty"){
-					$this->m_products_card->Query("DELETE FROM `t_products_card` WHERE `isdelete` = 1");
-					 $data = array('code' => 1, 'msg' => '清空已删除卡密');
-				}else{
-					 $data = array('code' => 1002, 'msg' => '方法错误');
-				}
-			} else {
-                $data = array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!');
-            }
-		}else{
-			$data = array('code' => 1000, 'msg' => '丢失参数');
+		$method = $this->getPost('method', false);
+
+		if (!$this->VerifyCsrfToken()) {
+			Helper::response(array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!'));
 		}
-		Helper::response($data);
+
+		if($method === "empty"){
+			$res = $this->m_products_card->Query("DELETE FROM `t_products_card` WHERE `isdelete` = 1");
+			if ($res !== false) {
+				Helper::response(array('code' => 1, 'msg' => '清空已删除卡密'));
+			}
+			Helper::response(array('code' => 1003, 'msg' => '清空失败'));
+		}else{
+			Helper::response(array('code' => 1002, 'msg' => '方法错误'));
+		}
 	}
-	
+
     public function importAction()
     {
         if ($this->AdminUser==FALSE AND empty($this->AdminUser)) {
@@ -273,78 +333,112 @@ class ProductscardController extends AdminBasicController
 		$data = array();
 		$order = array('sort_num' => 'DESC');
 		$products_type = $this->m_products_type->Where(array('active'=>1,'isdelete'=>0))->Order($order)->Select();
-		$data['products_type'] = $products_type;
+		$data['products_type'] = is_array($products_type) ? $products_type : array();
 		$this->getView()->assign($data);
     }
-	
+
 	public function importajaxAction(){
         if ($this->AdminUser==FALSE AND empty($this->AdminUser)) {
             $data = array('code' => 1000, 'msg' => '请登录');
 			Helper::response($data);
         }
-		if(is_array($_FILES) AND !empty($_FILES) AND isset($_FILES['file'])){
-			$pid = $this->getPost('pid');
-			$csrf_token = $this->getPost('csrf_token', false);
-			if(is_numeric($pid) AND $pid>0){
-				if ($csrf_token AND $this->VerifyCsrfToken($csrf_token)) {
-					try{
-						$m = array();
-						//读取文件
-						$txtfile = $_FILES['file']['tmp_name'];
-						$txtFileData = file_get_contents($txtfile);
-						//处理编码问题
-						$encoding = mb_detect_encoding($txtFileData, array('GB2312','GBK','UTF-16','UCS-2','UTF-8','BIG5','ASCII'));
-						if($encoding != false){
-							if($encoding=='CP936'){
-								
-							}else{
-								$txtFileData = iconv($encoding, 'UTF-8', $txtFileData);
-							}
-						}else{
-							$txtFileData = mb_convert_encoding ( $txtFileData, 'UTF-8','Unicode');
-						}
-						//开始处理
-						$huiche=array("\n","\r");
-						$replace='\r\n';
-						$newTxtFileData=str_replace($huiche,$replace,$txtFileData); 
-						$newTxtFileData_array = explode($replace,$newTxtFileData);
-						foreach($newTxtFileData_array AS $line){
-							if(strlen($line)>0){
-								$line = getRawText($line,false);
-								if(strlen($line)>0){
-									$m[]=array('pid'=>$pid,'card'=>$line,'addtime'=>time());
-								}
-							}
-						}
-						if(!empty($m)){
-							$u = $this->m_products_card->MultiInsert($m);
-							if($u){
-								//增加商品数量
-								$addNum = count($m);
-								$qty_m = array('qty' => 'qty+'.$addNum);
-								$this->m_products->Where(array('id'=>$pid,'stockcontrol'=>1))->Update($qty_m,TRUE);
-								$data = array('code' => 1, 'msg' => '成功');
-							}else{
-								$data = array('code' => 1004, 'msg' => '失败');
-							}
-						}else{
-							$data = array('code' => 1003, 'msg' => '没有卡密存在','data'=>array());
-						}
-					}catch(\Exception $e) {
-						$data = array('code' => 1002, 'msg' => $e->getMessage(),'data'=>array());
-					}
-				}else{
-					$data = array('code' => 1005, 'msg' => '页面超时，请刷新页面后重试!','data'=>array());
-				}
-			}else{
-				$data = array('code' => 1001, 'msg' => '请选择商品','data'=>array());
-			}
-		}else{
-			$data = array('code' => 1000, 'msg' => '上传内容为空,请重新上传','data'=>array());
+
+		if (!$this->VerifyCsrfToken()) {
+			Helper::response(array('code' => 1005, 'msg' => '页面超时，请刷新页面后重试!','data'=>array()));
 		}
-		Helper::response($data);
+
+		$pid = (int)$this->getPost('pid', false);
+		if ($pid <= 0) {
+			Helper::response(array('code' => 1001, 'msg' => '请选择商品','data'=>array()));
+		}
+		$product = $this->m_products->Where(array('id' => $pid, 'isdelete' => 0))->SelectOne();
+		if (!is_array($product) || empty($product)) {
+			Helper::response(array('code' => 1001, 'msg' => '商品不存在','data'=>array()));
+		}
+
+		if (!isset($_FILES['file']) || !is_array($_FILES['file'])) {
+			Helper::response(array('code' => 1000, 'msg' => '上传内容为空,请重新上传','data'=>array()));
+		}
+		$file = $_FILES['file'];
+		if (isset($file['error']) && (is_array($file['error']) || (int)$file['error'] !== UPLOAD_ERR_OK)) {
+			Helper::response(array('code' => 1000, 'msg' => '上传失败','data'=>array()));
+		}
+		if (!isset($file['tmp_name']) || !is_string($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+			Helper::response(array('code' => 1000, 'msg' => '上传文件无效','data'=>array()));
+		}
+		$origName = isset($file['name']) && is_string($file['name']) ? $file['name'] : '';
+		if (strtolower(pathinfo($origName, PATHINFO_EXTENSION)) !== 'txt') {
+			Helper::response(array('code' => 1000, 'msg' => '仅支持txt文本文件','data'=>array()));
+		}
+		$fsize = (isset($file['size']) && !is_array($file['size'])) ? (int)$file['size'] : 0;
+		if ($fsize <= 0 || $fsize > 2 * 1024 * 1024) {
+			Helper::response(array('code' => 1000, 'msg' => '文件大小需在2MB以内','data'=>array()));
+		}
+
+		try{
+			$txtFileData = @file_get_contents($file['tmp_name']);
+			if (!is_string($txtFileData) || $txtFileData === '') {
+				Helper::response(array('code' => 1003, 'msg' => '文件内容为空','data'=>array()));
+			}
+			//处理编码问题
+			$encoding = mb_detect_encoding($txtFileData, array('UTF-8', 'GB18030', 'GB2312', 'GBK', 'UTF-16', 'UCS-2', 'BIG5', 'ASCII'), true);
+			if($encoding != false){
+				if($encoding === 'UTF-8' || $encoding === 'ASCII'){
+					// 保持 UTF-8
+				}else{
+					$conv = @iconv($encoding, 'UTF-8//IGNORE', $txtFileData);
+					if (is_string($conv)) {
+						$txtFileData = $conv;
+					}
+				}
+			}
+
+			$lines = preg_split('/\r\n|\r|\n/', $txtFileData);
+			$rows = array();
+			$now = time();
+			if (is_array($lines)) {
+				foreach ($lines as $line) {
+					$clean = $this->cleanCardLine($line);
+					if ($clean !== '') {
+						$rows[] = array('pid'=>$pid, 'card'=>$clean, 'addtime'=>$now);
+					}
+				}
+			}
+
+			if(empty($rows)){
+				Helper::response(array('code' => 1003, 'msg' => '没有卡密存在','data'=>array()));
+			}
+			if (count($rows) > 50000) {
+				Helper::response(array('code' => 1004, 'msg' => '单次导入卡密数量过多，请分批导入','data'=>array()));
+			}
+
+			$totalCount = count($rows);
+			if (!$this->m_products_card->beginTransaction()) {
+				Helper::response(array('code' => 1004, 'msg' => '开启事务失败','data'=>array()));
+			}
+			try {
+				foreach (array_chunk($rows, 500) as $chunk) {
+					if ($this->m_products_card->MultiInsert($chunk) === false) {
+						throw new \RuntimeException('Import cards failed');
+					}
+				}
+				$qtyUp = $this->m_products->Where(array('id'=>$pid,'stockcontrol'=>1))->Update(array('qty' => 'qty+' . (int)$totalCount), true);
+				if ($qtyUp === false) {
+					throw new \RuntimeException('Update qty failed');
+				}
+				if (!$this->m_products_card->commit()) {
+					throw new \RuntimeException('Commit failed');
+				}
+				Helper::response(array('code' => 1, 'msg' => '成功'));
+			} catch (\Throwable $e) {
+				$this->m_products_card->rollBack();
+				Helper::response(array('code' => 1004, 'msg' => '导入失败','data'=>array()));
+			}
+		}catch(\Exception $e) {
+			Helper::response(array('code' => 1002, 'msg' => '导入失败','data'=>array()));
+		}
 	}
-	
+
     public function downloadAction()
     {
         if ($this->AdminUser==FALSE AND empty($this->AdminUser)) {
@@ -353,48 +447,45 @@ class ProductscardController extends AdminBasicController
         }
 		$data = array();
 		$products=$this->m_products->Where(array('auto'=>1,'isdelete'=>0))->Order(array('id'=>'DESC'))->Select();
-		$data['products'] = $products;
+		$data['products'] = is_array($products) ? $products : array();
 		$this->getView()->assign($data);
     }
-	
+
 	public function downloadajaxAction(){
         if ($this->AdminUser==FALSE AND empty($this->AdminUser)) {
             $this->redirect('/'.ADMIN_DIR."/login");
             return FALSE;
         }
-		$pid = $this->getPost('pid');
-		$csrf_token = $this->getPost('csrf_token', false);
-		
-		if ($this->VerifyCsrfToken($csrf_token)) {
-			if(is_numeric($pid) AND $pid>0){
-				try{
-					$active = $this->getPost('active');
-					$get_params = [
-						'active' => $active,
-						'pid' => $pid,
-					];  
-					$where  = $this->conditionSQL($get_params);
-					$cards = $this->m_products_card->Where(array('isdelete'=>0))->Where($where)->Select();
-					if(!empty($cards)){
-						$content = '';
-						foreach($cards AS $card){
-							$content .= $card['card']."\r\n";
-						}
-						$data = array('code' => 1, 'msg' => 'success','data'=>$content);
-					}else{
-						$data = array('code' => 1002, 'msg' => '没有卡密存在','data'=>array());
-					}
-				}catch(\Exception $e) {
-					$data = array('code' => 1002, 'msg' => $e->getMessage(),'data'=>array());
+		$pid = (int)$this->getPost('pid', false);
+		$activeRaw = $this->getPost('active', false);
+		$active = is_numeric($activeRaw) ? (int)$activeRaw : -1;
+
+		if (!$this->VerifyCsrfToken()) {
+			$data = array('code' => 1003, 'msg' => '页面超时，请刷新页面后重试!','data'=>array());
+		} elseif($pid > 0){
+			try{
+				$model = $this->m_products_card->Where(array('isdelete'=>0, 'pid'=>$pid));
+				if ($active >= 0) {
+					$model->Where(array('active' => $active));
 				}
-			}else{
-				$data = array('code' => 1001, 'msg' => '请选择商品','data'=>array());
+				$cards = $model->Order(array('id' => 'ASC'))->Select();
+				if(is_array($cards) && !empty($cards)){
+					$content = '';
+					foreach($cards AS $card){
+						$content .= $card['card']."\r\n";
+					}
+					$data = array('code' => 1, 'msg' => 'success','data'=>$content);
+				}else{
+					$data = array('code' => 1002, 'msg' => '没有卡密存在','data'=>array());
+				}
+			}catch(\Exception $e) {
+				$data = array('code' => 1002, 'msg' => '导出失败','data'=>array());
 			}
 		}else{
-			$data = array('code' => 1003, 'msg' => '页面超时，请刷新页面后重试!','data'=>array());
+			$data = array('code' => 1001, 'msg' => '请选择商品','data'=>array());
 		}
-		
-		$filename = '卡密下载_'.date("YmdHis").'.txt';
+
+		$filename = 'kami_'.date("YmdHis").'.txt';
 		if($data['code']>1){
 			$content = '下载失败,失败原因：'.$data['msg'];
 		}else{
@@ -409,6 +500,7 @@ class ProductscardController extends AdminBasicController
 		echo $content;
 		exit();
 	}
+
 	public function repairajaxAction()
 	{
         if ($this->AdminUser==FALSE AND empty($this->AdminUser)) {
@@ -416,45 +508,35 @@ class ProductscardController extends AdminBasicController
 			Helper::response($data);
         }
 		$method = $this->getPost('method',false);
-		$csrf_token = $this->getPost('csrf_token', false);
-		
-		$data = array();
-		
-		if($method AND $csrf_token){
-			if ($this->VerifyCsrfToken($csrf_token)) {
-				$field = array('id','card');
-				$items = $this->m_products_card->Field($field)->Order(array('id'=>'DESC'))->Select();
-				if (empty($items)) {
-					$data = array('code' => 1004, 'msg' => '无数据，不需要修复');
-				} else {
-					foreach($items AS $item){
-						$card = getRawText($item['card'],false);
-						$m = array('card'=>$card);
-						$this->m_products_card->UpdateByID($m,$item['id']);
-						unset($card,$m);
-					}
-					$data = array('code' => 1, 'msg' => '修复完成');
-				}
-			} else {
-                $data = array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!');
-            }
-		}else{
-			$data = array('code' => 1000, 'msg' => '丢失参数');
+
+		if (!is_string($method) || $method === '') {
+			Helper::response(array('code' => 1000, 'msg' => '丢失参数'));
 		}
-		Helper::response($data);
-	}		
-    private function conditionSQL($param,$alias='')
-    {
-        $condition = "1";
-        if (isset($param['card']) AND empty($param['card']) === FALSE) {
-            $condition .= " AND {$alias}`card` LIKE '%{$param['card']}%'";
-        }
-        if (isset($param['active']) AND $param['active']>-1 ) {
-            $condition .= " AND {$alias}`active` = {$param['active']}";
-        }
-        if (isset($param['pid']) AND empty($param['pid']) === FALSE AND $param['pid']>0 ) {
-            $condition .= " AND {$alias}`pid` = {$param['pid']}";
-        }		
-        return ltrim($condition, " AND ");
-    }
+		if (!$this->VerifyCsrfToken()) {
+			Helper::response(array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!'));
+		}
+
+		$field = array('id','card');
+		$items = $this->m_products_card->Field($field)->Where(array('isdelete'=>0))->Order(array('id'=>'DESC'))->Limit(5000)->Select();
+		if (!is_array($items) || empty($items)) {
+			Helper::response(array('code' => 1004, 'msg' => '无数据，不需要修复'));
+		}
+		foreach($items AS $item){
+			$card = $this->cleanCardLine((string)$item['card']);
+			if ($card !== (string)$item['card']) {
+				$this->m_products_card->UpdateByID(array('card'=>$card), (int)$item['id']);
+			}
+		}
+		Helper::response(array('code' => 1, 'msg' => '修复完成'));
+	}
+
+	private function cleanCardLine($str)
+	{
+		if (!is_string($str)) {
+			return '';
+		}
+		$str = trim(strip_tags($str));
+		$str = preg_replace('/[\x00-\x1F\x7F]/', '', $str);
+		return is_string($str) ? trim($str) : '';
+	}
 }

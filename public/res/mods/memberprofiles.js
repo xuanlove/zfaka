@@ -3,8 +3,17 @@ layui.define(['layer', 'form'], function(exports){
 	var layer = layui.layer;
 	var form = layui.form;
 
+	function escapeHtml(value) {
+		return String(value == null ? '' : value)
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;')
+			.replace(/'/g, '&#39;');
+	}
+
 	form.verify({
-		passwd: [/^[\S]{6,16}$/,'密码必须6到16位，除空格外的任意字符'],
+		passwd: [/^[\s\S]{6,72}$/,'密码必须为6到72位'],
 		passwdnew: function(value){
 			var passwd = $('#L_nowpass').val();
 			if (value==passwd) {
@@ -18,7 +27,7 @@ layui.define(['layer', 'form'], function(exports){
 			}
 		},
 		qq:function(value){
-			if (value != ''&& !/^[1-9][0-9]{5,10}$/.test(value)) {
+			if (value != ''&& !/^[1-9][0-9]{5,11}$/.test(value)) {
 				return '请输入正确的QQ号码';
 			}
 		}
@@ -42,14 +51,15 @@ layui.define(['layer', 'form'], function(exports){
 					content: '基本信息修改成功',
 					btn: ['确定'],
 					yes: function(index, layero){
+					    layer.close(index);
 					    location.reload();
 					},
-					cancel: function(){ 
+					cancel: function(){
 					    location.reload();
 					}
 				});
 			} else {
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 			}
 		})
 		.fail(function() {
@@ -77,17 +87,17 @@ layui.define(['layer', 'form'], function(exports){
 			if (res.code == '1') {
 				layer.open({
 					title: '提示',
-					content: res.msg,
+					content: escapeHtml(res.msg || '修改密码成功，请重新登录'),
 					btn: ['确定'],
 					yes: function(index, layero){
-					    location.reload();
+					    location.href = '/member/login/';
 					},
-					cancel: function(){ 
-					    location.reload();
+					cancel: function(){
+					    location.href = '/member/login/';
 					}
 				});
 			} else {
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 			}
 		})
 		.fail(function() {

@@ -10,9 +10,9 @@
                 <div class="layui-form-pane layui-tab-item layui-show">
                     <div class="site-text">
                         <blockquote class="site-text layui-elem-quote">
-                            <p><?php echo $items['title'];?></p>
+                            <p><?php echo h(isset($items['title']) ? $items['title'] : '');?></p>
                         </blockquote>
-                        <p><?php echo $items['content'];?></p>
+                        <div class="help-detail-content"><?php echo cleanHtml(isset($items['content']) ? $items['content'] : '');?></div>
                     </div>
                 </div>
             </div>

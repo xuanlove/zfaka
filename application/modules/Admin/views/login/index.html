@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="/res/layui/css/layui.css">
     <link rel="stylesheet" href="/res/css/admin/login.css">
     <script>
-    var TOKEN = "<?php echo $csrf_token;?>";
+    var TOKEN = "<?php echo h($csrf_token);?>";
 	var ADMIN_DIR = "<?php echo ADMIN_DIR;?>";
     if (self != top) {
         top.location = self.location;
@@ -23,7 +23,7 @@
 <body>
     <!--登录背景-->
     <div class="video_mask">
-        <img src="/res/images/admin/bg<?php echo rand(1,10);?>.jpg">
+        <img src="/res/images/admin/bg<?php echo h(rand(1,10));?>.jpg">
     </div>
     <div class="login">
         <h1>登录</h1>

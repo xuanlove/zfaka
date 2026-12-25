@@ -25,7 +25,7 @@
                                     <option value="0"></option>
                                     <?php if(!empty($products_type)):?>
                                     <?php foreach($products_type AS $type):?>
-                                    <option value="<?php echo $type['id'];?>"><?php echo $type['name'];?></option>
+                                    <option value="<?php echo h($type['id']);?>"><?php echo h($type['name']);?></option>
                                     <?php endforeach;?>
                                     <?php endif;?>
                                 </select>
@@ -46,7 +46,7 @@
                             </div>
                         </div>
                         <div class="layui-form-item">
-							<input type ="hidden" name ="csrf_token" value="<?php echo $csrf_token;?>">
+							<input type ="hidden" name ="csrf_token" value="<?php echo h($csrf_token);?>">
                             <button class="layui-btn" id="startUpload" key="set-mine" lay-filter="import" lay-submit>确认导入</button>
                         </div>
                     </form>

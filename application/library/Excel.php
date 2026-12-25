@@ -26,7 +26,7 @@ class Excel{
      * @access private
      * @var string
      */
-    private $header = "<?xml version=\"1.0\" encoding=\"UTF-8\"?\>\n"
+    private $header = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                        . "<Workbook xmlns=\"urn:schemas-microsoft-com:office:spreadsheet\"\n"
                        . "xmlns:x=\"urn:schemas-microsoft-com:office:excel\"\n"
                        . "xmlns:ss=\"urn:schemas-microsoft-com:office:spreadsheet\"\n"
@@ -80,6 +80,21 @@ class Excel{
                                        . "<Protection/>"
                                        . "</Style>";
     }
+
+    private function xmlEscape($value)
+    {
+        $value = is_scalar($value) || $value === null ? (string)$value : '';
+        $value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $value);
+        if ($value !== '' && function_exists('mb_check_encoding') && !mb_check_encoding($value, 'UTF-8')) {
+            if (function_exists('mb_convert_encoding')) {
+                $value = mb_convert_encoding($value, 'UTF-8', 'UTF-8');
+            } else {
+                $value = '';
+            }
+        }
+        return htmlspecialchars((string)$value, ENT_QUOTES | ENT_XML1, 'UTF-8');
+    }
+
     /**
      * 添加单行数据
      *
@@ -89,24 +104,42 @@ class Excel{
      */
     private function addRow($array)
     {
-        //初始化单元格
         $cells = "";
-        //构建单元格
-        foreach($array as $k => $v)
-        {
-            $style_str = "";
-            if(!empty($v['styleid']))
-            {
-                $style_str = "ss:StyleID=\"{$v['styleid']}\"";
+        $items = is_array($array) ? $array : array($array);
+        $allowedFormats = array('String', 'Number', 'DateTime', 'Boolean');
+        foreach ($items as $item) {
+            if (is_array($item) && array_key_exists('data', $item)) {
+                $raw = $item['data'];
+                $format = isset($item['format']) && $item['format'] !== '' ? (string)$item['format'] : $this->default_cellformat;
+                $styleId = isset($item['styleid']) ? (string)$item['styleid'] : '';
+            } else {
+                $raw = is_array($item) || is_object($item) ? '' : $item;
+                $format = $this->default_cellformat;
+                $styleId = '';
             }
-            $format_str = $this->default_cellformat;
-            if(!empty($v['format']))
-            {
-                $format_str = $v['format'];
+            if (!in_array($format, $allowedFormats, true)) {
+                $format = 'String';
             }
-            $cells .= "<Cell {$style_str}><Data ss:Type=\"{$format_str}\">{$v['data']}</Data></Cell>\n";
+
+            if (is_bool($raw) && $format === 'Boolean') {
+                $strVal = $raw ? '1' : '0';
+            } else {
+                $strVal = is_scalar($raw) || $raw === null ? (string)$raw : '';
+            }
+
+            // 防 Excel 公式注入：非数值文本以 =、+、-、@ 开头时前置单引号（也检查前导空白后的字符）
+            if (!is_numeric($strVal) || is_bool($raw)) {
+                $ltrimmed = ltrim($strVal);
+                if ($ltrimmed !== '' && in_array($ltrimmed[0], array('=', '+', '-', '@'), true)) {
+                    $strVal = "'" . $strVal;
+                    $format = 'String';
+                }
+            }
+
+            $style_str = $styleId !== '' ? 'ss:StyleID="' . $this->xmlEscape($styleId) . '"' : '';
+            $dataXml = $this->xmlEscape($strVal);
+            $cells .= "<Cell {$style_str}><Data ss:Type=\"{$format}\">{$dataXml}</Data></Cell>\n";
         }
-        //构建行数据
         $this->lines[] = "<Row>\n{$cells}</Row>\n";
     }
     /**
@@ -121,7 +154,7 @@ class Excel{
         //构建行数据
         foreach((array)$array as $k => $v)
         {
-            $this->addRow ($v);
+            $this->addRow($v);
         }
     }
     /**
@@ -132,13 +165,17 @@ class Excel{
      */
     public function addWorksheet($sheettitle)
     {
-        //剔除特殊字符
-        $sheettitle = preg_replace ("/[\\\|:|\/|\?|\*|\[|\]]/", "", $sheettitle);
-        //现在,将其减少到允许的长度
-        //$sheettitle = substr ($sheettitle, 0, 50);
-        $this->worksheets[] = "\n<Worksheet ss:Name=\"{$sheettitle}\">\n<Table ss:DefaultRowHeight=\"20\">\n"
+        $sheettitle = is_scalar($sheettitle) ? (string)$sheettitle : '';
+        //剔除 Excel 工作表名特殊字符
+        $sheettitle = preg_replace('/[\\\\\/\?\*\[\]:]/', '', $sheettitle);
+        $sheettitle = mb_substr($sheettitle, 0, 31, 'UTF-8');
+        if ($sheettitle === '') {
+            $sheettitle = 'Sheet' . (count($this->worksheets) + 1);
+        }
+        $sheetNameXml = $this->xmlEscape($sheettitle);
+        $this->worksheets[] = "\n<Worksheet ss:Name=\"{$sheetNameXml}\">\n<Table ss:DefaultRowHeight=\"20\">\n"
             . "<Column ss:Index=\"1\" ss:AutoFitWidth=\"0\"/>\n"
-            . implode ("\n", $this->lines)
+            . implode("\n", $this->lines)
             . "</Table>\n</Worksheet>\n";
     }
     /**
@@ -150,23 +187,31 @@ class Excel{
      */
     public function setStyle($style_arr)
     {
-        if(empty($style_arr))
+        if(!is_array($style_arr) || empty($style_arr) || !isset($style_arr['id']))
         {
             return false;
         }
-        $id = $style_arr['id'];
+        $id = (string)$style_arr['id'];
         unset($style_arr['id']);
-        $style_str = "<Style ss:ID=\"{$id}\">";
+        $idXml = $this->xmlEscape($id);
+        $style_str = "<Style ss:ID=\"{$idXml}\">";
         foreach($style_arr as $k=>$v){
+            if (!is_string($k) || !preg_match('/^[A-Za-z][A-Za-z0-9]*$/', $k)) {
+                continue;
+            }
             $tmp = '';
             foreach((array)$v as $k_item=>$v_item)
             {
-                $tmp .= (" ss:{$k_item}=\"{$v_item}\"");
+                if (!is_scalar($k_item) || !preg_match('/^[A-Za-z][A-Za-z0-9]*$/', (string)$k_item) || !is_scalar($v_item)) {
+                    continue;
+                }
+                $tmp .= ' ss:' . $k_item . '="' . $this->xmlEscape($v_item) . '"';
             }
             $style_str .= "<{$k} {$tmp}/>";
         }
 
         $this->cellstyle[$id] = $style_str."</Style>";
+        return true;
     }
     /**
      * 设置默认单元格格式
@@ -176,11 +221,12 @@ class Excel{
      */
     public function setDefaultFormat($format_str)
     {
-        if(empty($style_arr))
+        if(!is_string($format_str) || !in_array($format_str, array('String', 'Number', 'DateTime', 'Boolean'), true))
         {
             return false;
         }
         $this->default_cellformat = $format_str;
+        return true;
     }
     /**
      * 生成excel文件
@@ -190,25 +236,13 @@ class Excel{
      */
     public function generateXML ($filename)
     {
+        $filename = str_replace(array('"', "\r", "\n", "\0"), '', (string)$filename);
         $encoded_filename = urlencode($filename);
         $encoded_filename = str_replace("+", "%20", $encoded_filename);
-        //头
-        $ua = $_SERVER["HTTP_USER_AGENT"];
         header("Content-Type: application/vnd.ms-excel");
-        if(preg_match("/MSIE/", $ua))
-        {
-            header("Content-Disposition: attachment; filename=\"{$encoded_filename}.xls\"");
-        }
-        elseif(preg_match("/Firefox/", $ua))
-        {
-            header("Content-Disposition: attachment; filename*=\"utf8''{$filename}.xls\"");
-        }
-        else
-        {
-            header("Content-Disposition: attachment; filename=\"{$filename}.xls\"");
-        }
+        header("Content-Disposition: attachment; filename=\"{$encoded_filename}.xls\"");
         header("Cache-Control: max-age=0");
-        echo stripslashes ($this->header);
+        echo $this->header;
         //样式
         echo "\n<Styles>";
         foreach((array)$this->cellstyle as $k=>$v)
@@ -221,7 +255,7 @@ class Excel{
         echo $this->footer;
     }
     /**
-     * 转码函数
+     * 转码函数（数组递归安全转码，不使用 eval）
      *
      * @param mixed $content
      * @param string $from
@@ -234,38 +268,37 @@ class Excel{
         $to = strtoupper($to) == 'UTF8' ? 'utf-8' : $to;
         if (strtoupper($from) === strtoupper($to) || empty($content))
         {
-            //如果编码相同则不转换
             return $content;
         }
-        if (function_exists('mb_convert_encoding'))
-        {
-            if (is_array($content))
-            {
-                $content = var_export($content, true);
-                $content = mb_convert_encoding($content, $to, $from);
-                eval("\$content = $content;");return $content;
-            }
-            else
-            {
-                return mb_convert_encoding($content, $to, $from);
-            }
+
+        $driver = null;
+        if (function_exists('mb_convert_encoding')) {
+            $driver = 'mb';
+        } elseif (function_exists('iconv')) {
+            $driver = 'iconv';
         }
-        elseif (function_exists('iconv'))
-        {
-            if (is_array($content))
-            {
-                $content = var_export($content, true);
-                $content = iconv($from, $to, $content);
-                eval("\$content = $content;");return $content;
-            }
-            else
-            {
-                return iconv($from,$to,$content);
-            }
-        }
-        else
-        {
+        if ($driver === null) {
             return $content;
         }
+
+        $walk = function ($value) use (&$walk, $driver, $to, $from) {
+            if (is_array($value)) {
+                $out = array();
+                foreach ($value as $k => $v) {
+                    $out[$k] = $walk($v);
+                }
+                return $out;
+            }
+            if (!is_string($value)) {
+                return $value;
+            }
+            if ($driver === 'mb') {
+                return mb_convert_encoding($value, $to, $from);
+            }
+            $converted = iconv($from, $to, $value);
+            return $converted !== false ? $converted : '';
+        };
+
+        return $walk($content);
     }
 }

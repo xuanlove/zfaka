@@ -3,13 +3,13 @@
     <div class="fly-panel fly-panel-user" pad20>
         <div class="layui-tab layui-tab-brief" lay-filter="user">
             <ul class="layui-tab-title">
-                <?php if(isset($config['loginswitch']) AND $config['loginswitch']>0):?><li><a href="/member/login/">登录</a></li><?php endif;?>
+                <?php if(isset($config['loginswitch']) AND (int)$config['loginswitch']>0):?><li><a href="/member/login/">登录</a></li><?php endif;?>
                 <li class="layui-this">注册</li>
             </ul>
             <div class="layui-tab-content" id="LAY_ucm" style="padding: 20px 0;">
                 <div class="layui-tab-item layui-show">
                     <div class="layui-form-pane">
-                        <?php if(isset($config['registerswitch']) AND $config['registerswitch']>0):?>
+                        <?php if(isset($config['registerswitch']) AND (int)$config['registerswitch']>0):?>
                         <form class="layui-form" method="post" action="/member/register/ajax">
                             <div class="layui-form-item">
                                 <label for="L_email" class="layui-form-label">邮箱</label>
@@ -29,7 +29,7 @@
                                 <div class="layui-input-inline">
                                     <input type="password" id="L_pass" name="password" required lay-verify="required|passwd" autocomplete="off" class="layui-input">
                                 </div>
-                                <div class="layui-form-mid layui-word-aux layui-hide-xs">6到16个字符</div>
+                                <div class="layui-form-mid layui-word-aux layui-hide-xs">6到72个字符</div>
                             </div>
                             <div class="layui-form-item">
                                 <label for="L_repass" class="layui-form-label">确认密码</label>

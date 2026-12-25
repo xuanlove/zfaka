@@ -1,9 +1,7 @@
 <?php
 /**
  * File: M_User.php
- * Functionality: 用户 model
- * Author: 资料空白
- * Date: 2018-05-21
+ * User model (bcrypt password hashing with legacy MD5 auto-migration).
  */
 
 class M_User extends Model
@@ -15,97 +13,100 @@ class M_User extends Model
 		parent::__construct();
 	}
 
-	/**
-	 * 登录
-	 * @param string $email
-	 * @param string $password
-	 * @return params on success or 0 or failure
-	 */
 	public function checkLogin($email, $password)
 	{
-		$field = array('id', 'email','password','nickname','groupid');
-		if(isEmail($email)){
-			$where = array('email' => $email);
-		}else{
+		if (!is_string($email) || !is_string($password) || $email === '' || $password === '') {
 			return FALSE;
 		}
-		$result=$this->Field($field)->Where($where)->SelectOne();
-		if($result){
-			if(md5($password)===$result['password']){
-				unset($result['password']);
-				$this->_session($result);
-				return $result;
+		$email = strtolower($email);
+		if (!isEmail($email)) {
+			return FALSE;
+		}
+		$field = array('id', 'email', 'password', 'nickname', 'groupid');
+		$result = $this->Field($field)->Where(array('email' => $email))->SelectOne();
+		if (!is_array($result) || empty($result)) {
+			return FALSE;
+		}
+		$verify = verifyPasswordHash($password, $result['password'], '');
+		if (!$verify) {
+			return FALSE;
+		}
+		if ($verify === 'rehash') {
+			$newHash = password_hash($password, PASSWORD_DEFAULT);
+			$u = $this->Where(array('id' => (int)$result['id']))->Update(array('password' => $newHash));
+			if ($u !== FALSE) {
+				$result['password'] = $newHash;
 			}
 		}
-		return FALSE;
+		$this->_session($result);
+		unset($result['password']);
+		return $result;
 	}
 
 	public function newRegister($params)
 	{
-		$m=array();
-		$m['email'] = $params['email'];
-		$m['nickname'] = $params['nickname'];
-		$m['createtime']= time(); 
-		$m['password'] = md5($params['password']);
-
-		if(isset($params['qq'])){
-			$m['qq'] = $params['qq'];
-		}else{
-			$m['qq'] = '';
+		$email = isset($params['email']) && is_string($params['email']) ? strtolower(trim($params['email'])) : '';
+		$password = isset($params['password']) && is_string($params['password']) ? $params['password'] : '';
+		if (!isEmail($email) || strlen($password) < 6 || strlen($password) > 72) {
+			return FALSE;
 		}
-		if(isset($params['tag'])){
-			$m['tag'] = $params['tag'];
-		}else{
-			$m['tag'] = '';
-		}
-		$m['groupid'] = 1;
-		$m['money'] = $m['integral'] = 0;
+		$hash = password_hash($password, PASSWORD_DEFAULT);
+		$m = array(
+			'email' => $email,
+			'nickname' => isset($params['nickname']) ? (function_exists('mb_substr') ? mb_substr((string)$params['nickname'], 0, 30, 'UTF-8') : substr((string)$params['nickname'], 0, 60)) : '',
+			'createtime' => time(),
+			'password' => $hash,
+			'qq' => isset($params['qq']) ? (string)$params['qq'] : '',
+			'tag' => isset($params['tag']) ? (string)$params['tag'] : '',
+			'groupid' => 1,
+			'money' => 0,
+			'integral' => 0,
+		);
 
-        if($uid=$this->Insert($m)){
-			$m['id'] = $uid;
-			unset($m['password']);
+		$uid = $this->Insert($m);
+		if ($uid !== FALSE && (int)$uid > 0) {
+			$m['id'] = (int)$uid;
 			$this->_session($m);
-            return TRUE;
-        }else{
-            return FALSE;
-        }
+			return TRUE;
+		}
+		return FALSE;
 	}
 
 	public function checkEmail($email)
 	{
-		$field = array('id');
-		$where = array('email' => $email);
-		$result=$this->Field($field)->Where($where)->SelectOne();
-		if($result){
-            return array('id'=>$result['id']);
+		if (!is_string($email) || $email === '') {
+			return array();
+		}
+		$result = $this->Field(array('id'))->Where(array('email' => strtolower($email)))->SelectOne();
+		if (is_array($result) && !empty($result)) {
+			return array('id' => (int)$result['id']);
 		}
 		return array();
 	}
-	
-    /*
-     * 修改密码
-     */
-	public function changePWD($userid,$password)
+
+	public function changePWD($userid, $password)
 	{
-		if($userid AND $password){
-			$new=md5($password);
-			return $this->Where(array('id'=>$userid))->Update(array('password'=>$new));
-		}else{
+		$userid = (int)$userid;
+		if ($userid <= 0 || !is_string($password) || strlen($password) < 6 || strlen($password) > 72) {
 			return FALSE;
 		}
-    }
-	
-	/**
-	* 登录session处理
-	* @param $params
-	* @return 1
-	*/
-	private function _session($params)
-	{
-		if(!empty($params)){
-			$params['expiretime']= time() + 15*60;
-			\Yaf\Session::getInstance()->__set('uinfo', $params);
-		}
+		$new = password_hash($password, PASSWORD_DEFAULT);
+		$u = $this->Where(array('id' => $userid))->Update(array('password' => $new));
+		return $u !== FALSE && $u > 0;
 	}
 
+	private function _session($params)
+	{
+		if (!is_array($params) || empty($params) || empty($params['id'])) {
+			return;
+		}
+		$pwdHash = isset($params['password']) ? (string)$params['password'] : '';
+		unset($params['password']);
+		if (function_exists('session_status') && session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+			session_regenerate_id(true);
+		}
+		$params['auth_ver'] = substr(md5($pwdHash), 0, 16);
+		$params['expiretime'] = time() + 15 * 60;
+		\Yaf\Session::getInstance()->__set('uinfo', $params);
+	}
 }

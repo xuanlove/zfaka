@@ -1,47 +1,51 @@
 <?php
 /**
  * File: M_Admin_user.php
- * Functionality: 用户 model
- * Author: 资料空白
- * Date: 2015-9-4
  */
 
 class M_Admin_user extends Model
 {
 
-    public function __construct()
-    {
-        $this->table = TB_PREFIX . 'admin_user';
-        parent::__construct();
-    }
-
-    public function checkLogin($email, $password)
-    {
-        if (strlen($email) > 0 AND strlen($password) > 0) {
-            $field = array('id', 'email', 'secret', 'password');
-            $where = array('email' => $email);
-            $result = $this->Field($field)->Where($where)->SelectOne();
-            if (is_array($result) AND !empty($result)) {
-                if (password($password, $result['secret']) === $result['password']) {
-                    return $result;
-                }
-            }
-        }
-        return FALSE;
-    }
-    /*
-     * 修改密码
-     */
-	public function changePWD($adminid,$password)
+	public function __construct()
 	{
-		if($adminid AND $password){
-            $newpassword = password($password);
-			$m=array();
-            $m['password'] = $newpassword['password'];
-            $m['secret'] = $newpassword['secret'];
-			return $this->Where(array('id'=>$adminid))->Update($m);
-		}else{
+		$this->table = TB_PREFIX . 'admin_user';
+		parent::__construct();
+	}
+
+	public function checkLogin($email, $password)
+	{
+		if (!is_string($email) || !is_string($password) || $email === '' || $password === '') {
 			return FALSE;
 		}
-    }
+		$where = array('email' => strtolower($email));
+		$result = $this->Field(array('id', 'email', 'secret', 'password'))->Where($where)->SelectOne();
+		if (!is_array($result) || empty($result)) {
+			return FALSE;
+		}
+		$verify = verifyPasswordHash($password, $result['password'], $result['secret']);
+		if (!$verify) {
+			return FALSE;
+		}
+		if ($verify === 'rehash') {
+			// 旧 MD5 哈希验证通过后自动升级为 bcrypt
+			$newHash = password_hash($password, PASSWORD_DEFAULT);
+			$this->Where(array('id' => (int)$result['id']))->Update(array('password' => $newHash, 'secret' => '', 'updatetime' => time()));
+		}
+		return array('id' => (int)$result['id'], 'email' => $result['email']);
+	}
+
+	public function changePWD($adminid, $password)
+	{
+		$adminid = (int)$adminid;
+		if ($adminid <= 0 || !is_string($password) || strlen($password) < 6 || strlen($password) > 72) {
+			return FALSE;
+		}
+		$m = array(
+			'password' => password_hash($password, PASSWORD_DEFAULT),
+			'secret' => '',
+			'updatetime' => time(),
+		);
+		$u = $this->Where(array('id' => $adminid))->UpdateOne($m);
+		return $u !== FALSE && $u > 0;
+	}
 }

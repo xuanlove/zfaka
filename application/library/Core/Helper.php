@@ -112,36 +112,48 @@ abstract class Helper {
 	 * @param boolean $die: die if set to true, default is true
 	 */
 	public static function response($data, $format = 'json', $die = TRUE) {
+		$flags = JSON_UNESCAPED_UNICODE;
+		if (defined('JSON_INVALID_UTF8_SUBSTITUTE')) {
+			$flags |= JSON_INVALID_UTF8_SUBSTITUTE;
+		}
 		switch($format){
+			case 'jsonp':
+				$cb = isset($_GET['jsoncallback']) && is_string($_GET['jsoncallback']) ? $_GET['jsoncallback'] : '';
+				if (!preg_match('/^[a-zA-Z_$][0-9a-zA-Z_$]*$/', $cb)) {
+					$cb = 'callback';
+				}
+				if (!headers_sent()) {
+					header('Content-Type: application/javascript; charset=utf-8');
+					header('X-Content-Type-Options: nosniff');
+				}
+				$out = $cb . '(' . json_encode($data, $flags) . ')';
+			break;
+
+			case 'string':
+				if (!headers_sent()) {
+					header('Content-Type: text/plain; charset=utf-8');
+					header('X-Content-Type-Options: nosniff');
+				}
+				$out = is_string($data) ? $data : (string)$data;
+			break;
+
 			default:
 			case 'json':
-				$file = FUNC_PATH.'/F_String.php';
-				Yaf\Loader::import($file);
-				if(isset($_SERVER["HTTP_X_REQUESTED_WITH"]) && strtolower($_SERVER["HTTP_X_REQUESTED_WITH"])=="xmlhttprequest"){ 
-					//$data = JSON($data);
-					$data = json_encode($data, JSON_UNESCAPED_UNICODE);
-				}else if(isset($_REQUEST['ajax'])){
-					//$data = JSON($data);
-					$data = json_encode($data, JSON_UNESCAPED_UNICODE);
-				}else{
-					//pr($data); die; // URL 测试打印数组出来
-					echo json_encode($data, JSON_UNESCAPED_UNICODE); die;
+				if (!headers_sent()) {
+					header('Content-Type: application/json; charset=utf-8');
+					header('X-Content-Type-Options: nosniff');
 				}
-			break;
-			
-			case 'jsonp':
-				
-				$data = htmlspecialchars($_GET['jsoncallback'],ENT_QUOTES) .'('. json_encode($data) .')';
-			break;
-			
-			case 'string':
+				$out = json_encode($data, $flags);
+				if ($out === false) {
+					$out = '{"code":1000,"msg":"response encode error"}';
+				}
 			break;
 		}
 
-		echo $data;
-		
+		echo $out;
+
 		if($die){
-            die;
+            exit;
 		}
 	}
 
@@ -155,19 +167,20 @@ abstract class Helper {
 	 * @return null
 	 */
 	public static function raiseError($trace, $error, $sql = '') {
-		$errorMsg = getClientIP(). ' | ' .date('Y-m-d H:i:s') .PHP_EOL;
-		$errorMsg .= 'SQL: '. $sql .PHP_EOL;
-		$errorMsg .= 'Error: '.$error. PHP_EOL;
-        $title =  'LINE__________FUNCTION__________FILE______________________________________'.PHP_EOL;
-		$errorMsg .= $title;
-                foreach ($trace as $v) {
-                    $errorMsg .= $v['line'].PHP_EOL;
-                    $errorMsg .= strlen($v['line']).PHP_EOL;
-                    $errorMsg .= $v['function'].PHP_EOL;
-                    $errorMsg .= strlen($v['function']).PHP_EOL;
-                    $errorMsg .= $v['file'].PHP_EOL;
-                }
-		exit($errorMsg);
+		$logDir = APP_PATH . '/log/php/';
+		if (!is_dir($logDir)) {
+			@mkdir($logDir, 0755, true);
+		}
+		$logLine = date('Y-m-d H:i:s') . ' | ' . getClientIP() . ' | SQL: ' . str_replace(array("\r", "\n"), ' ', (string)$sql) . ' | Error: ' . str_replace(array("\r", "\n"), ' ', (string)$error) . PHP_EOL;
+		foreach ((array)$trace as $v) {
+			$logLine .= '  at ' . (isset($v['function']) ? $v['function'] : '') . ' in ' . (isset($v['file']) ? basename($v['file']) : '') . ':' . (isset($v['line']) ? $v['line'] : 0) . PHP_EOL;
+		}
+		@file_put_contents($logDir . date('Y-m-d') . '-error.log', $logLine, FILE_APPEND | LOCK_EX);
+		// 绝不向浏览器输出 SQL、内部路径或调用栈
+		if (!headers_sent()) {
+			header('HTTP/1.1 500 Internal Server Error');
+		}
+		exit('系统繁忙，请稍后再试');
 	}
 
 	public static function getConfig($file){

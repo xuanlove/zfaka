@@ -17,7 +17,7 @@ class LoggerController extends MemberBasicController
 
     public function indexAction()
     {
-        if ($this->login==FALSE AND !$this->userid) {
+        if (!$this->login || !$this->userid) {
             $this->redirect("/member/login");
             return FALSE;
         }
@@ -26,43 +26,33 @@ class LoggerController extends MemberBasicController
         $this->getView()->assign($data);
     }
 
-	
 	//登录日志ajax
 	public function ajaxAction()
 	{
-        if ($this->login==FALSE AND !$this->userid) {
-            $data = array('code' => 1000, 'msg' => '请登录');
-			Helper::response($data);
+        if (!$this->login || !$this->userid) {
+			Helper::response(array('code' => 1000, 'msg' => '请登录'));
         }
-		
-		$where = array('userid'=>$this->userid);
-		
-		$page = $this->get('page');
-		$page = is_numeric($page) ? $page : 1;
-		
-		$limit = $this->get('limit');
-		$limit = is_numeric($limit) ? $limit : 10;
-		
+
+		$where = array('userid'=>(int)$this->userid);
+		$page = (int)$this->get('page', false);
+		$page = $page >= 1 ? $page : 1;
+		$limit = (int)$this->get('limit', false);
+		if ($limit < 1) {
+			$limit = 10;
+		} elseif ($limit > 100) {
+			$limit = 100;
+		}
+
 		$total=$this->m_user_login_logs->Where($where)->Total();
-		
-        if ($total > 0) {
-            if ($page > 0 && $page < (ceil($total / $limit) + 1)) {
-                $pagenum = ($page - 1) * $limit;
-            } else {
-                $pagenum = 0;
-            }
-			
-            $limits = "{$pagenum},{$limit}";
-			$items=$this->m_user_login_logs->Where($where)->Limit($limits)->Order(array('id'=>'DESC'))->Select();
-			
-            if (empty($items)) {
-                $data = array('code'=>0,'count'=>0,'data'=>array(),'msg'=>'无数据');
-            } else {
-                $data = array('code'=>0,'count'=>$total,'data'=>$items,'msg'=>'有数据');
-            }
-        } else {
-            $data = array('code'=>0,'count'=>0,'data'=>array(),'msg'=>'无数据');
-        }
-		Helper::response($data);
+		$pagenum = 0;
+		if ($total > 0 && $page <= (int)ceil($total / $limit)) {
+			$pagenum = ($page - 1) * $limit;
+		}
+
+		$items=$this->m_user_login_logs->Field(array('id', 'ip', 'addtime'))->Where($where)->Limit($pagenum, $limit)->Order(array('id'=>'DESC'))->Select();
+		if (!is_array($items)) {
+			$items = array();
+		}
+		Helper::response(array('code'=>0,'count'=>$total,'data'=>$items,'msg'=>$total > 0 ? '有数据' : '无数据'));
 	}
 }

@@ -11,18 +11,24 @@
                 <div class="layui-form-pane layui-tab-item layui-show">
                     <blockquote class="layui-elem-quote">
                         <p>
-							注意事项： 由于管理员账户属于敏感信息，只允许修改一次。
-						</p>
+                            注意事项： 修改管理员邮箱需要验证当前登录密码，修改成功后需重新登录。
+                        </p>
                     </blockquote>
                     <form class="layui-form layui-show" method="post">
                         <div class="layui-form-item">
                             <label for="L_email" class="layui-form-label">邮箱</label>
                             <div class="layui-input-inline">
-                                <input type="text" name="email" id="L_email" autocomplete="off" lay-verify="required|email" value="<?php echo $AdminUser['email'];?>" class="layui-input">
+                                <input type="text" name="email" id="L_email" autocomplete="off" lay-verify="required|email" value="<?php echo h($AdminUser['email']);?>" class="layui-input">
                             </div>
                         </div>
                         <div class="layui-form-item">
-							<input type="hidden" name="id" value="<?php echo $AdminUser['id'];?>">
+                            <label for="L_oldpassword" class="layui-form-label">当前密码</label>
+                            <div class="layui-input-inline">
+                                <input type="password" name="oldpassword" id="L_oldpassword" autocomplete="off" lay-verify="required" value="" placeholder="请输入当前登录密码" class="layui-input">
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+							<input type="hidden" name="id" value="<?php echo h($AdminUser['id']);?>">
 							<input type="hidden" name="method" value="edit">
                             <button class="layui-btn" key="set-mine" lay-filter="email" lay-submit>确认修改</button>
                         </div>

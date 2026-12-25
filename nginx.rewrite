@@ -1,7 +1,25 @@
-location / {
-        if (!-e $request_filename) {
-                rewrite ^/(.*)$ /index.php?$1 last;
-        }
+# ZFAKA Nginx 伪静态与安全配置片段（放入站点的 server {} 块中）
+# 重要：站点运行目录（root）必须指向项目的 public 目录（如 root /www/wwwroot/zfaka/public;），切勿指向项目根目录！
+# 若使用宝塔等面板默认 PHP 配置，请保留站点自身的 PHP 配置（enable-php-*.conf），但避免启用冲突的全局 pathinfo.conf。
+
+# 禁止访问隐藏文件（保留 Let's Encrypt 验证使用的 .well-known）
+location ~ /\.(?!well-known) {
+    deny all;
 }
 
+# 拒绝访问敏感后缀文件
+location ~* \.(ini|log|sql|lock)$ {
+    deny all;
+}
 
+# 上传目录禁止执行任何脚本
+location ~* ^/res/upload/.*\.(php|phtml|phar|cgi|pl|py|sh)(/.*)?$ {
+    deny all;
+}
+
+# 前端控制器重写：不带 ?，由 Nginx 自动保留原始 query string（如 ?paymethod=...）
+location / {
+    if (!-e $request_filename) {
+        rewrite ^ /index.php last;
+    }
+}

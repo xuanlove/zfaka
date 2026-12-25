@@ -1,175 +1,227 @@
-﻿layui.define(['layer', 'form'], function(exports){
+layui.define(['layer', 'form'], function(exports){
 	var $ = layui.jquery;
 	var layer = layui.layer;
 	var device = layui.device();
 	var oid = $("#oid").val();
 	var t = '';
-	var myTimer;
+	var myTimer = null;
+	var jumpTimer = null;
 	var queryRadio = 1;
 	var lodding;
-	console.log("注意：本页js用的比较多，请小心谨慎!");
-	
+	var queryFailCount = 0;
+	var inFlight = false;
+
+	function escapeHtml(str) {
+		if (str === null || str === undefined) return '';
+		return String(str).replace(/[&<>"']/g, function(c){
+			return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+		});
+	}
+	function safeUrl(url, allowDataImg) {
+		if (typeof url !== 'string') return '';
+		url = url.trim();
+		if (allowDataImg && /^data:image\/(png|jpeg|gif|jpg);base64,/i.test(url)) return url;
+		if (/^(\/(?!\/)|https?:\/\/)/i.test(url)) return url;
+		return '';
+	}
+
+	function stopPollingAndTimer() {
+		queryRadio = 0;
+		clearTimeout(t);
+		clearTimeout(jumpTimer);
+		if (myTimer !== null) {
+			clearInterval(myTimer);
+			myTimer = null;
+		}
+	}
+
 	$('.orderpaymethod').on('click', function(event) {
 		event.preventDefault();
-		var paymethod = $(this).attr("data-type");
-        $.ajax({
-            type: "POST",
-            dataType: "json",
-            url: "/product/order/payajax",
-            data: { "csrf_token": TOKEN,'paymethod':paymethod,'oid':oid },
+		var paymethod = String($(this).attr("data-type") || '');
+		var safeMethod = paymethod.replace(/[^a-zA-Z0-9_]/g, '');
+		if (!safeMethod) return;
+		$.ajax({
+			type: "POST",
+			dataType: "json",
+			url: "/product/order/payajax",
+			data: { "csrf_token": TOKEN, 'paymethod': safeMethod, 'oid': oid },
 			beforeSend: function () {
 				lodding = layer.load();
 			},
 			complete: function () {
 				layer.close(lodding);
 			},
-			error: function (data) {
-				layer.close(lodding);
+			error: function () {
+				layer.msg('服务器连接失败，请稍后重试', {icon: 2, time: 3000});
 			},
-            success: function(res) {
-					if (res.code == 1) {
-						queryRadio = 1;
-						if(res.data.type>0){
-							if(res.data.overtime>0){
-								timer(res.data.overtime,paymethod);
-								var html = '<h1 class="mod-title"><span class="ico_log ico-'+paymethod+'"></span></h1><div class="mod-content" style="text-align: center;"><img id="pay_qrcode_'+paymethod+'" src="/res/images/pay/load.gif" alt="'+res.data.payname+'" width="230" height="230">';
-								html += '<div class="money-item">支付金额：<strong>'+res.data.money+'</strong></div>';
-								html +='<div id="time-item_'+paymethod+'" class="time-item"><strong id="hour_show_'+paymethod+'"><s id="h"></s>0时</strong><strong id="minute_show_'+paymethod+'"><s></s>05分</strong><strong id="second_show_'+paymethod+'"><s></s>00秒</strong>';
-								html +='<hr><p>即将跳转至'+res.data.payname+'进行支付</p><p>支付完请手工刷新此页面</p></div></div>';
-							}else{
-								var html = '<h1 class="mod-title"><span class="ico_log ico-'+paymethod+'"></span></h1><div class="mod-content" style="text-align: center;"><img id="pay_qrcode" src="/res/images/pay/load.gif" alt="'+res.data.payname+'" width="230" height="230">';
-								html += '<div class="money-item">支付金额：<strong>'+res.data.money+'</strong></div>';
-								html +='<div id="time-item" class="time-item"><hr><p>即将跳转至'+res.data.payname+'进行支付</p><p>支付完请手工刷新此页面</p></div></div>';
-							}
-							layer.open({
-								type: 1
-								,title: false
-								,closeBtn: true
-								,area: '300px;'
-								,shade: 0.8
-								,id: 'LAY_layuipro'
-								,btn: ['点击跳转', '放弃支付']
-								,btnAlign: 'c'
-								,moveType: 1 //拖拽模式，0或者1
-								,content: html
-								,success: function(layero){
-								  var btn = layero.find('.layui-layer-btn');
-								  btn.find('.layui-layer-btn0').attr({
-									href: res.data.url
-									,target: '_blank'
-								  });
-								}
-								,yes: function(){
-									clearInterval(myTimer);
-								}
-								,cancel: function(){ 
-								   queryRadio = 0;
-								   clearInterval(myTimer);
-								} 
-							  });
-							  //3秒后自动跳转
-								setTimeout(function(){
-									location.href = res.data.url;
-								},3000);
-							  
-						}else{
-							if(res.data.overtime>0){
-								timer(res.data.overtime,paymethod);
-								if(res.data.subjump>0){
-									var html = '<h1 class="mod-title"><span class="ico_log ico-'+paymethod+'"></span></h1><div class="mod-content" style="text-align: center;"><a href="'+res.data.subjumpurl+'" target="_blank"><img id="pay_qrcode_'+paymethod+'" src="'+res.data.qr+'" alt="'+res.data.payname+'" width="230" height="230"></a>';
-								}else{
-									var html = '<h1 class="mod-title"><span class="ico_log ico-'+paymethod+'"></span></h1><div class="mod-content" style="text-align: center;"><img id="pay_qrcode_'+paymethod+'" src="'+res.data.qr+'" alt="'+res.data.payname+'" width="230" height="230">';
-								}
-								html += '<div class="money-item">订单金额：<strong>'+res.data.money+'</strong></div>';
-								html +='<div id="time-item_'+paymethod+'" class="time-item"><strong id="hour_show_'+paymethod+'"><s id="h"></s>0时</strong><strong id="minute_show_'+paymethod+'"><s></s>05分</strong><strong id="second_show_'+paymethod+'"><s></s>00秒</strong>';
-								html +='<hr><p>请使用手机'+res.data.payname+'扫一扫</p><p>扫描二维码完成支付</p></div></div>';
-							}else{
-								if(res.data.subjump>0){
-									var html = '<h1 class="mod-title"><span class="ico_log ico-'+paymethod+'"></span></h1><div class="mod-content" style="text-align: center;"><a href="'+res.data.subjumpurl+'" target="_blank"><img id="pay_qrcode" src="'+res.data.qr+'" alt="'+res.data.payname+'" width="230" height="230"></a>';
-								}else{
-									var html = '<h1 class="mod-title"><span class="ico_log ico-'+paymethod+'"></span></h1><div class="mod-content" style="text-align: center;"><img id="pay_qrcode" src="'+res.data.qr+'" alt="'+res.data.payname+'" width="230" height="230">';
-								}
-								html += '<div class="money-item">订单金额：<strong>'+res.data.money+'</strong></div>';
-								html +='<div id="time-item" class="time-item"><hr><p>请使用手机'+res.data.payname+'扫一扫</p><p>扫描二维码完成支付</p></div></div>';
-							}
-							
-							if(res.data.subjump>0 && (device.android || device.ios)){
-								if(!device.weixin){
-									setTimeout(function(){
-										window.location.href = res.data.subjumpurl;
-									},2000);
-								}
-							}
-							
-							layer.open({
-								type: 1
-								,title: false
-								,offset: 'auto'
-								,id: 'layerPayone' //防止重复弹出
-								,content: html
-								//,btn: '关闭'
-								//,btnAlign: 'c' //按钮居中
-								,shade: 0.8 //不显示遮罩
-								,yes: function(){
-									layer.closeAll();
-									queryRadio = 0;
-									clearInterval(myTimer);
-								}
-								,cancel: function(){ 
-								   queryRadio = 0;
-								   clearInterval(myTimer);
-								} 
-							});
+			success: function(res) {
+				if (res && res.code == 1 && res.data) {
+					stopPollingAndTimer();
+					queryRadio = 1;
+					queryFailCount = 0;
+					var paynameHtml = escapeHtml(res.data.payname);
+					var moneyHtml = escapeHtml(res.data.money);
+					var html = '';
+					if (Number(res.data.type) > 0) {
+						var jumpUrl = safeUrl(res.data.url, false);
+						if (Number(res.data.overtime) > 0) {
+							timer(res.data.overtime, safeMethod);
+							html = '<h1 class="mod-title"><span class="ico_log ico-' + safeMethod + '"></span></h1><div class="mod-content" style="text-align: center;"><img id="pay_qrcode_' + safeMethod + '" src="/res/images/pay/load.gif" alt="' + paynameHtml + '" width="230" height="230">';
+							html += '<div class="money-item">支付金额：<strong>' + moneyHtml + '</strong></div>';
+							html += '<div id="time-item_' + safeMethod + '" class="time-item"><strong id="hour_show_' + safeMethod + '"><s id="h"></s>0时</strong><strong id="minute_show_' + safeMethod + '"><s></s>05分</strong><strong id="second_show_' + safeMethod + '"><s></s>00秒</strong>';
+							html += '<hr><p>即将跳转至' + paynameHtml + '进行支付</p><p>支付完请手工刷新此页面</p></div></div>';
+						} else {
+							html = '<h1 class="mod-title"><span class="ico_log ico-' + safeMethod + '"></span></h1><div class="mod-content" style="text-align: center;"><img id="pay_qrcode" src="/res/images/pay/load.gif" alt="' + paynameHtml + '" width="230" height="230">';
+							html += '<div class="money-item">支付金额：<strong>' + moneyHtml + '</strong></div>';
+							html += '<div id="time-item" class="time-item"><hr><p>即将跳转至' + paynameHtml + '进行支付</p><p>支付完请手工刷新此页面</p></div></div>';
 						}
-						queryPay();
+						layer.open({
+							type: 1,
+							title: false,
+							closeBtn: true,
+							area: '300px;',
+							shade: 0.8,
+							id: 'LAY_layuipro',
+							btn: ['点击跳转', '放弃支付'],
+							btnAlign: 'c',
+							moveType: 1,
+							content: html,
+							success: function(layero) {
+								var btn = layero.find('.layui-layer-btn');
+								btn.find('.layui-layer-btn0').attr({
+									href: jumpUrl !== '' ? escapeHtml(jumpUrl) : 'javascript:;',
+									target: '_blank',
+									rel: 'noopener noreferrer'
+								});
+							},
+							yes: function(index) {
+								stopPollingAndTimer();
+								layer.close(index);
+							},
+							cancel: function() {
+								stopPollingAndTimer();
+							}
+						});
+						if (jumpUrl !== '') {
+							jumpTimer = setTimeout(function() {
+								if (queryRadio > 0) {
+									location.href = jumpUrl;
+								}
+							}, 3000);
+						}
 					} else {
-						layer.msg(res.msg,{icon:2,time:5000});
+						var qrUrl = safeUrl(res.data.qr, true);
+						var subjumpUrl = safeUrl(res.data.subjumpurl, false);
+						var qrHtml = qrUrl !== '' ? escapeHtml(qrUrl) : '/res/images/pay/load.gif';
+						if (Number(res.data.overtime) > 0) {
+							timer(res.data.overtime, safeMethod);
+							if (Number(res.data.subjump) > 0 && subjumpUrl !== '') {
+								html = '<h1 class="mod-title"><span class="ico_log ico-' + safeMethod + '"></span></h1><div class="mod-content" style="text-align: center;"><a href="' + escapeHtml(subjumpUrl) + '" target="_blank" rel="noopener noreferrer"><img id="pay_qrcode_' + safeMethod + '" src="' + qrHtml + '" alt="' + paynameHtml + '" width="230" height="230"></a>';
+							} else {
+								html = '<h1 class="mod-title"><span class="ico_log ico-' + safeMethod + '"></span></h1><div class="mod-content" style="text-align: center;"><img id="pay_qrcode_' + safeMethod + '" src="' + qrHtml + '" alt="' + paynameHtml + '" width="230" height="230">';
+							}
+							html += '<div class="money-item">订单金额：<strong>' + moneyHtml + '</strong></div>';
+							html += '<div id="time-item_' + safeMethod + '" class="time-item"><strong id="hour_show_' + safeMethod + '"><s id="h"></s>0时</strong><strong id="minute_show_' + safeMethod + '"><s></s>05分</strong><strong id="second_show_' + safeMethod + '"><s></s>00秒</strong>';
+							html += '<hr><p>请使用手机' + paynameHtml + '扫一扫</p><p>扫描二维码完成支付</p></div></div>';
+						} else {
+							if (Number(res.data.subjump) > 0 && subjumpUrl !== '') {
+								html = '<h1 class="mod-title"><span class="ico_log ico-' + safeMethod + '"></span></h1><div class="mod-content" style="text-align: center;"><a href="' + escapeHtml(subjumpUrl) + '" target="_blank" rel="noopener noreferrer"><img id="pay_qrcode" src="' + qrHtml + '" alt="' + paynameHtml + '" width="230" height="230"></a>';
+							} else {
+								html = '<h1 class="mod-title"><span class="ico_log ico-' + safeMethod + '"></span></h1><div class="mod-content" style="text-align: center;"><img id="pay_qrcode" src="' + qrHtml + '" alt="' + paynameHtml + '" width="230" height="230">';
+							}
+							html += '<div class="money-item">订单金额：<strong>' + moneyHtml + '</strong></div>';
+							html += '<div id="time-item" class="time-item"><hr><p>请使用手机' + paynameHtml + '扫一扫</p><p>扫描二维码完成支付</p></div></div>';
+						}
+
+						layer.open({
+							type: 1,
+							title: false,
+							offset: 'auto',
+							id: 'layerPayone',
+							content: html,
+							shade: 0.8,
+							yes: function(index) {
+								stopPollingAndTimer();
+								layer.close(index);
+							},
+							cancel: function() {
+								stopPollingAndTimer();
+							}
+						});
+
+						if (Number(res.data.subjump) > 0 && subjumpUrl !== '' && (device.android || device.ios) && !device.weixin) {
+							jumpTimer = setTimeout(function() {
+								if (queryRadio > 0) {
+									window.location.href = subjumpUrl;
+								}
+							}, 2000);
+						}
 					}
-                return;
-            }
-        });
+					queryPay();
+				} else {
+					layer.msg(String(res && res.msg ? res.msg : '支付请求失败'), {icon: 2, time: 5000});
+				}
+				return;
+			}
+		});
 	});
 
-    // 检查是否支付完成
-    function queryPay() {
-        $.ajax({
-            type: "POST",
-            dataType: "json",
-            url: "/product/query/pay",
-            timeout: 10000, //ajax请求超时时间10s
-            data: {"csrf_token": TOKEN,'oid':oid}, //post数据
-            success: function (res, textStatus) {
-                //从服务器得到数据，显示数据并继续查询
-				clearTimeout(t);
-                if (res.code>1) {
-					if(queryRadio>0){
-						t=setTimeout(queryPay, 3000);
-					}
-                } else {
+	// 检查是否支付完成：正常未支付(code=1003)继续每 3 秒轮询；明确不可恢复错误或连续失败过多则暂停
+	function queryPay() {
+		clearTimeout(t);
+		if (queryRadio <= 0 || inFlight) return;
+		inFlight = true;
+		$.ajax({
+			type: "POST",
+			dataType: "json",
+			url: "/product/query/pay",
+			timeout: 10000,
+			data: {"csrf_token": TOKEN, 'oid': oid},
+			success: function (res) {
+				inFlight = false;
+				if (queryRadio <= 0) return;
+				if (res && Number(res.code) === 1) {
+					stopPollingAndTimer();
 					layer.closeAll();
-					location.href = '/product/query/?zlkbmethod=auto&orderid='+res.data.orderid;
-                }
-            },
-            //Ajax请求超时，继续查询
-            error: function (XMLHttpRequest, textStatus, errorThrown) {
-                if (textStatus == "timeout") {
-                    t=setTimeout(queryPay, 3000);
-                } else { //异常
-                    t=setTimeout(queryPay, 3000);
-                }
-            }
-        });
-		//return true;
-    }
-	
-	function timer(intDiff,paymethod) {
-		var i = 0;
+					location.href = '/product/query/?zlkbmethod=auto&orderid=' + encodeURIComponent(String(res.data && res.data.orderid ? res.data.orderid : ''));
+					return;
+				}
+				var codeNum = res && res.code !== undefined ? Number(res.code) : 0;
+				if (codeNum === 1003) {
+					queryFailCount = 0;
+					if (queryRadio > 0) t = setTimeout(queryPay, 3000);
+					return;
+				}
+				queryFailCount++;
+				if (codeNum === 1001 || codeNum === 1002 || queryFailCount > 40) {
+					stopPollingAndTimer();
+					layer.msg(String(res && res.msg ? res.msg : '支付状态查询失败，请手动刷新页面'), {icon: 2, time: 5000});
+					return;
+				}
+				if (queryRadio > 0) t = setTimeout(queryPay, 3000);
+			},
+			error: function () {
+				inFlight = false;
+				if (queryRadio <= 0) return;
+				queryFailCount++;
+				if (queryFailCount > 40) {
+					stopPollingAndTimer();
+					layer.msg('网络异常，支付状态查询已暂停，请手动刷新页面', {icon: 2, time: 5000});
+					return;
+				}
+				t = setTimeout(queryPay, 3000);
+			}
+		});
+	}
+
+	function timer(intDiff, paymethod) {
+		intDiff = parseInt(intDiff, 10) || 0;
+		if (myTimer !== null) clearInterval(myTimer);
 		myTimer = window.setInterval(function () {
-			i++;
 			var day = 0,
 				hour = 0,
 				minute = 0,
-				second = 0;//时间默认值
+				second = 0;
 			if (intDiff > 0) {
 				day = Math.floor(intDiff / (60 * 60 * 24));
 				hour = Math.floor(intDiff / (60 * 60)) - (day * 24);
@@ -178,64 +230,96 @@
 			}
 			if (minute <= 9) minute = '0' + minute;
 			if (second <= 9) second = '0' + second;
-			$('#hour_show_'+paymethod).html('<s id="h"></s>' + hour + '时');
-			$('#minute_show_'+paymethod).html('<s></s>' + minute + '分');
-			$('#second_show_'+paymethod).html('<s></s>' + second + '秒');
-			if (hour <= 0 && minute <= 0 && second <= 0) {
-				$('#pay_qrcode_'+paymethod).attr("src", '/res/images/pay/overtime.png');
-				$('#pay_qrcode_'+paymethod).attr("alt", '二维码失效');
-				$('#time-item_'+paymethod).html("");
-				clearInterval(myTimer);
-				queryRadio = 0;
+			$('#hour_show_' + paymethod).html('<s id="h"></s>' + hour + '时');
+			$('#minute_show_' + paymethod).html('<s></s>' + minute + '分');
+			$('#second_show_' + paymethod).html('<s></s>' + second + '秒');
+			if (intDiff <= 0) {
+				$('#pay_qrcode_' + paymethod).attr("src", '/res/images/pay/overtime.png');
+				$('#pay_qrcode_' + paymethod).attr("alt", '二维码失效');
+				$('#time-item_' + paymethod).html("");
+				stopPollingAndTimer();
 			}
 			intDiff--;
 		}, 1000);
 	}
-	
-	$("#query-pane").on("click",".view_kami",function(event){
+
+	$("#query-pane").on("click", ".view_kami", function(event){
 		event.preventDefault();
-		var orderid = $(this).attr("data-orderid");
-		$(this).attr({"disabled":"disabled"});
-        $.ajax({
-            type: "POST",
-            dataType: "json",
-            url: "/product/query/kami",
-            data: { "csrf_token": TOKEN,'orderid':orderid},
+		var $btn = $(this);
+		var orderid = $btn.attr("data-orderid");
+		if (!orderid) return;
+		$btn.attr("disabled", "disabled");
+		$.ajax({
+			type: "POST",
+			dataType: "json",
+			url: "/product/query/kami",
+			data: { "csrf_token": TOKEN, 'orderid': orderid },
 			beforeSend: function () {
 				lodding = layer.load();
 			},
 			complete: function () {
 				layer.close(lodding);
+				$btn.removeAttr("disabled");
 			},
-			error: function (data) {
-				ayer.close(lodding);
+			error: function () {
+				layer.msg('服务器连接失败，请稍后重试', {icon: 2, time: 3000});
 			},
-            success: function(res) {
-                if (res.code == 1) {
+			success: function(res) {
+				if (res && Number(res.code) === 1) {
+					var list = $.isArray(res.data) ? res.data : [];
 					var html = "";
-					var list = res.data;
 					for (var i = 0, j = list.length; i < j; i++) {
-						html += '<p>'+list[i]+'</p>';
+						html += '<p>' + escapeHtml(list[i]) + '</p>';
 					}
+					if (html === '') {
+						html = '<p>暂无卡密数据</p>';
+					}
+					var clipboard = null;
 					layer.open({
-						type: 1
-						,title: '提取卡密'
-						,offset: 'auto'
-						,id: 'layerDemoauto' //防止重复弹出
-						,content: '<div style="text-align: center;padding: 20px 100px;">'+html+'</div>'
-						,btn: '关闭'
-						,btnAlign: 'c' //按钮居中
-						,shade: 0 //不显示遮罩
-						,yes: function(){
-						  layer.closeAll();
+						type: 1,
+						title: '提取卡密',
+						offset: 'auto',
+						id: 'layerDemoauto',
+						content: '<div style="text-align: center;padding: 20px;"><div id="kami-copy-box" style="text-align:left;word-break:break-all;max-height:400px;overflow:auto;margin:0 auto;max-width:520px;">' + html + '</div></div>',
+						btn: ['复制卡密', '关闭'],
+						btnAlign: 'c',
+						shade: 0,
+						success: function(layero) {
+							if (typeof ClipboardJS === 'undefined') {
+								layero.find('.layui-layer-btn0').hide();
+								return;
+							}
+							var copyBtn = layero.find('.layui-layer-btn0')[0];
+							if (!copyBtn) return;
+							clipboard = new ClipboardJS(copyBtn, {
+								target: function() {
+									return document.getElementById('kami-copy-box');
+								}
+							});
+							clipboard.on('success', function(e) {
+								layer.msg('复制成功', {icon: 1, time: 1500});
+								if (e.clearSelection) e.clearSelection();
+							});
+							clipboard.on('error', function() {
+								layer.msg('复制失败，请手动选择卡密复制', {icon: 2, time: 2000});
+							});
+						},
+						yes: function() {
+							return false;
+						},
+						end: function() {
+							if (clipboard) {
+								clipboard.destroy();
+								clipboard = null;
+							}
 						}
 					});
-                } else {
-					layer.msg(res.msg,{icon:2,time:5000});
-                }
-                return;
-            }
-        });
+				} else {
+					layer.msg(String(res && res.msg ? res.msg : '提取卡密失败'), {icon: 2, time: 5000});
+				}
+				return;
+			}
+		});
 	});
-	exports('productpay',null)
+	exports('productpay', null);
 });

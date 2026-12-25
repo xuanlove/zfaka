@@ -30,9 +30,12 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 			success: function (res) {
 				if (res.code == '1') {
 					var html = "";
-					var list = res.data.products;
+					var list = (res.data && res.data.products) ? res.data.products : [];
+					var escHtml = function(s){
+						return String(s === null || s === undefined ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+					};
 					for (var i = 0, j = list.length; i < j; i++) {
-						html += '<option value='+list[i].id+'>'+list[i].name+'</option>';
+						html += '<option value="'+parseInt(list[i].id, 10)+'">'+escHtml(list[i].name)+'</option>';
 					}
 					$('#productlist').html("<option value=\"0\">请选择</option>" + html);
 					form.render('select');

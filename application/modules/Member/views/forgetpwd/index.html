@@ -3,13 +3,13 @@
     <div class="fly-panel fly-panel-user" pad20>
         <div class="layui-tab layui-tab-brief" lay-filter="user">
             <ul class="layui-tab-title">
-                <?php if(isset($config['loginswitch']) AND $config['loginswitch']>0):?><li><a href="/member/login">登录</a></li><?php endif;?>
+                <?php if(isset($config['loginswitch']) AND (int)$config['loginswitch']>0):?><li><a href="/member/login">登录</a></li><?php endif;?>
                 <li class="layui-this">找回密码</li>
             </ul>
             <div class="layui-tab-content" id="LAY_ucm" style="padding: 20px 0;">
                 <div class="layui-tab-item layui-show">
                     <div class="layui-form-pane">
-						<?php if(isset($config['forgetpwdswitch']) AND $config['forgetpwdswitch']>0):?>
+						<?php if(isset($config['forgetpwdswitch']) AND (int)$config['forgetpwdswitch']>0):?>
                         <form class="layui-form" method="post">
                             <div class="layui-form-item">
                                 <label for="L_email" class="layui-form-label">邮箱</label>
@@ -17,7 +17,7 @@
                                     <input type="text" id="L_email" name="email" required lay-verify="required|email" autocomplete="off" class="layui-input">
                                 </div>
                             </div>
-							<?php if(isset($config['yzmswitch']) AND $config['yzmswitch']>0):?>
+							<?php if(isset($config['yzmswitch']) AND (int)$config['yzmswitch']>0):?>
                             <div class="layui-form-item" style="position: relative;">
                                 <label for="L_vercode" class="layui-form-label">图形验证</label>
                                 <div class="layui-input-inline">

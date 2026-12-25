@@ -8,6 +8,15 @@ layui.define(['layer', 'form'], function(exports){
 		$(this).attr('src','/Captcha?t=login&n=' + Math.random())
 	});
 
+	function escapeHtml(value) {
+		return String(value == null ? '' : value)
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;')
+			.replace(/'/g, '&#39;');
+	}
+
 	form.verify({
 		vercode: [/^[0-9a-zA-Z]{4}$/,'图形验证码错误']
 	});
@@ -27,7 +36,7 @@ layui.define(['layer', 'form'], function(exports){
 				location.pathname = '/member'
 			} else {
 				$('.loadcode').attr('src','/Captcha?t=login&n=' + Math.random());
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 			}
 		})
 		.fail(function() {

@@ -18,7 +18,7 @@ class HelpController extends MemberBasicController
 
     public function indexAction()
     {
-        if ($this->login==FALSE AND !$this->userid) {
+        if (!$this->login || !$this->userid) {
             $this->redirect("/member/login");
             return FALSE;
         }
@@ -29,60 +29,52 @@ class HelpController extends MemberBasicController
 	
 	public function ajaxAction()
 	{
-        if ($this->login==FALSE AND !$this->userid) {
-            $data = array('code' => 1000, 'msg' => '请登录');
-			Helper::response($data);
+        if (!$this->login || !$this->userid) {
+			Helper::response(array('code' => 1000, 'msg' => '请登录'));
         }
-		
-		
+
 		$where = array('isactive'=>1);
-		
-		$page = $this->get('page');
-		$page = is_numeric($page) ? $page : 1;
-		
-		$limit = $this->get('limit');
-		$limit = is_numeric($limit) ? $limit : 10;
-		
+		$page = (int)$this->get('page', false);
+		$page = $page >= 1 ? $page : 1;
+		$limit = (int)$this->get('limit', false);
+		if ($limit < 1) {
+			$limit = 10;
+		} elseif ($limit > 100) {
+			$limit = 100;
+		}
+
 		$total=$this->m_help->Where($where)->Total();
-		
-        if ($total > 0) {
-            if ($page > 0 && $page < (ceil($total / $limit) + 1)) {
-                $pagenum = ($page - 1) * $limit;
-            } else {
-                $pagenum = 0;
-            }
-			
-            $limits = "{$pagenum},{$limit}";
-			$items=$this->m_help->Where($where)->Limit($limits)->Order(array('id'=>'DESC'))->Select();
-			
-            if (empty($items)) {
-                $data = array('code'=>0,'count'=>0,'data'=>array(),'msg'=>'无数据');
-            } else {
-                $data = array('code'=>0,'count'=>$total,'data'=>$items,'msg'=>'有数据');
-            }
-        } else {
-            $data = array('code'=>0,'count'=>0,'data'=>array(),'msg'=>'无数据');
-        }
-		Helper::response($data);
+		$pagenum = 0;
+		if ($total > 0 && $page <= (int)ceil($total / $limit)) {
+			$pagenum = ($page - 1) * $limit;
+		}
+
+		$items=$this->m_help->Field(array('id', 'title', 'addtime'))->Where($where)->Limit($pagenum, $limit)->Order(array('id'=>'DESC'))->Select();
+		if (!is_array($items)) {
+			$items = array();
+		}
+		Helper::response(array('code'=>0,'count'=>$total,'data'=>$items,'msg'=>$total > 0 ? '有数据' : '无数据'));
 	}
 	
 	public function detailAction()
 	{
-        if ($this->login==FALSE AND !$this->userid) {
+        if (!$this->login || !$this->userid) {
             $this->redirect("/member/login");
             return FALSE;
         }
-		$id=$this->get('id');
-		if(is_numeric($id) AND $id>0){
+		$id = (int)$this->get('id', false);
+		if ($id > 0) {
 			$where = array('isactive'=>1);
-			$items=$this->m_help->Where($where)->SelectByID('',$id);
-			$data = array();
-			$data['items'] = $items;
-			$data['title'] = "帮助中心";
-			$this->getView()->assign($data);
-		}else{
-            $this->redirect("/member/help/");
-            return FALSE;
+			$items=$this->m_help->Where($where)->SelectByID('', $id);
+			if (is_array($items) && !empty($items)) {
+				$data = array();
+				$data['items'] = $items;
+				$data['title'] = "帮助中心";
+				$this->getView()->assign($data);
+				return;
+			}
 		}
+		$this->redirect("/member/help/");
+		return FALSE;
 	}
 }

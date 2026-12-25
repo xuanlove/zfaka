@@ -20,28 +20,14 @@ layui.define(['layer', 'form', 'table'], function(exports){
 		]]
 	});
 
-	//页面加载完之后进行判断
-	var protocol = $('#protocol option:selected').val();
-	if(protocol=='smtp'){
-		$(".smtp-input").show();
-		$('#host').attr('lay-verify','required');
-		$('#mailaddress').attr('lay-verify','required');
-		$('#mailpassword').attr('lay-verify','required');
-		$('#port').attr('lay-verify','required');
-	}else{
-		$(".smtp-input").hide();
-		$('#host').attr('lay-verify','');
-		$('#mailaddress').attr('lay-verify','');
-		$('#mailpassword').attr('lay-verify','');
-		$('#port').attr('lay-verify','');
-	}
-	//选项卡选择后进行判断
-	form.on('select(protocol)', function(data){
-		if(data.value=='smtp'){
+	//根据协议切换SMTP必填校验；编辑时密码留空保留原密码，不做必填校验
+	function applyProtocolUI(protocol){
+		var isAdd = ($('input[name="method"]').val() === 'add');
+		if(protocol=='smtp'){
 			$(".smtp-input").show();
 			$('#host').attr('lay-verify','required');
 			$('#mailaddress').attr('lay-verify','required');
-			$('#mailpassword').attr('lay-verify','required');
+			$('#mailpassword').attr('lay-verify', isAdd ? 'required' : '');
 			$('#port').attr('lay-verify','required');
 		}else{
 			$(".smtp-input").hide();
@@ -50,7 +36,11 @@ layui.define(['layer', 'form', 'table'], function(exports){
 			$('#mailpassword').attr('lay-verify','');
 			$('#port').attr('lay-verify','');
 		}
-	}); 
+	}
+	applyProtocolUI($('#protocol').val());
+	form.on('select(protocol)', function(data){
+		applyProtocolUI(data.value);
+	});
 
 
 	//修改资料

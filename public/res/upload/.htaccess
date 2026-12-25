@@ -1,0 +1,35 @@
+<IfModule mod_autoindex.c>
+Options -Indexes
+</IfModule>
+
+<IfModule mod_cgi.c>
+Options -ExecCGI
+</IfModule>
+<IfModule mod_cgid.c>
+Options -ExecCGI
+</IfModule>
+
+<IfModule mod_php.c>
+php_flag engine off
+</IfModule>
+<IfModule mod_php5.c>
+php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+php_flag engine off
+</IfModule>
+
+<IfModule mod_authz_core.c>
+<FilesMatch "\.(php|phtml|phar|php[0-9]|cgi|pl|py|sh|shtml)$">
+Require all denied
+</FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+<FilesMatch "\.(php|phtml|phar|php[0-9]|cgi|pl|py|sh|shtml)$">
+Order Allow,Deny
+Deny from all
+</FilesMatch>
+</IfModule>

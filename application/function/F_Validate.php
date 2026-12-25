@@ -10,11 +10,10 @@
 //检查是否为邮箱格式
 if (!function_exists('isEmail')){
 	function isEmail($email) {
-		if (!$email) {
+		if (!is_string($email) || $email === '' || strlen($email) > 150) {
 			return false;
 		}
-
-		return preg_match('/^[_\.0-9a-z-]+@([0-9a-z][0-9a-z-]+\.)+[a-z]{2,4}$/', $email);
+		return filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
 	}
 }
 //检查是否为代码

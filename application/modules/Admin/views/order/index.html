@@ -21,7 +21,7 @@
 									<option value="0" >筛选商品</option>
                                     <?php if(!empty($products)):?>
                                     <?php foreach($products AS $p):?>
-                                    <option value="<?php echo $p['id'];?>"><?php echo $p['name'];?></option>
+                                    <option value="<?php echo h($p['id']);?>"><?php echo h($p['name']);?></option>
                                     <?php endforeach;?>
                                     <?php endif;?>
 								</select>

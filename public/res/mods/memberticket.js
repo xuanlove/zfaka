@@ -4,6 +4,15 @@ layui.define(['layer', 'table', 'form'], function(exports){
 	var table = layui.table;
 	var form = layui.form;
 
+	function escapeHtml(value) {
+		return String(value == null ? '' : value)
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;')
+			.replace(/'/g, '&#39;');
+	}
+
 	form.verify({
 		passwd: [/^[\S]{6,16}$/,'密码必须6到16位，除空格外的任意字符'],
 		qq:function(value){
@@ -24,10 +33,11 @@ layui.define(['layer', 'table', 'form'], function(exports){
 			data: data.field,
 		})
 		.done(function(res) {
+			var safeMsg = escapeHtml(res.msg);
 			if (res.code == '1') {
-				layer.msg(res.msg,{icon:1,time:5000});
+				layer.msg(safeMsg,{icon:1,time:5000});
 			} else {
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(safeMsg,{icon:2,time:5000});
 			}
 		})
 		.fail(function() {

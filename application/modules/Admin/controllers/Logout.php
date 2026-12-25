@@ -17,7 +17,8 @@ class LogoutController extends AdminBasicController
 
     public function indexAction()
     {
-        Yaf\Session::getInstance()->__unset('AdminUser');
+        $this->unsetSession('AdminUser');
+        $this->AdminUser = array();
         $this->redirect('/'.ADMIN_DIR.'/login');
         return FALSE;
     }

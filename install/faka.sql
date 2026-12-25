@@ -29,7 +29,7 @@ SET time_zone = "+00:00";
 CREATE TABLE IF NOT EXISTS `t_admin_login_log` (
   `id` int(11) NOT NULL,
   `adminid` int(11) NOT NULL DEFAULT '0' COMMENT '管理员id',
-  `ip` varchar(15) NOT NULL DEFAULT '' COMMENT '登录ip',
+  `ip` varchar(45) NOT NULL DEFAULT '' COMMENT '登录ip',
   `addtime` int(11) NOT NULL DEFAULT '0' COMMENT '登录时间'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='管理员登录日志';
 
@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS `t_admin_login_log` (
 
 CREATE TABLE IF NOT EXISTS `t_admin_user` (
   `id` int(11) NOT NULL,
-  `email` varchar(55) NOT NULL DEFAULT '',
+  `email` varchar(150) NOT NULL DEFAULT '',
   `password` varchar(255) NOT NULL DEFAULT '',
   `secret` varchar(55) NOT NULL DEFAULT '',
   `updatetime` int(11) NOT NULL DEFAULT '0'
@@ -49,10 +49,11 @@ CREATE TABLE IF NOT EXISTS `t_admin_user` (
 
 --
 -- 转存表中的数据 `t_admin_user`
+-- 安装器 Setptwo 会在导入后立即覆盖 id=1 的邮箱与 bcrypt 密码；空密码占位无法登录
 --
 
 INSERT INTO `t_admin_user` (`id`, `email`, `password`, `secret`, `updatetime`) VALUES
-(1, 'demo@demo.com', '76b1807fc1c914f15588520b0833fbc3', '78e055', 0);
+(1, 'admin@localhost.invalid', '', '', 0);
 
 -- --------------------------------------------------------
 
@@ -78,8 +79,8 @@ INSERT INTO `t_config` (`id`, `catid`, `name`, `value`, `tag`, `lock`, `updateti
 (1, 1, 'registerswitch', '0', '是否开放注册功能,1是开放,0是关闭', 1, 1453452674),
 (2, 1, 'limitiporder', '3', '同一ip当日下单限制（针对未付款订单）,不限制请设置为0', 1, 1453452674),
 (3, 1, 'limitemailorder', '3', '同一email当日下单限制（针对未付款订单）,不限制请设置为0', 1, 1453452674),
-(4, 1, 'weburl', 'http://faka.zlkb.net', '当前网站地址,用于支付站点异步返回，务必修改正确', 1, 1453452674),
-(5, 1, 'adminemail', 'demo@demo.com', '管理员邮箱,用于接收邮件提醒用', 1, 1453452674),
+(4, 1, 'weburl', '', '当前网站地址,用于支付站点异步返回，务必修改正确', 1, 1453452674),
+(5, 1, 'adminemail', '', '管理员邮箱,用于接收邮件提醒用', 1, 1453452674),
 (6, 1, 'webname', 'ZFAKA平台', '当前站点名称', 1, 1453452674),
 (7, 1, 'webdescription', '本系统由资料空白开发并免费提供', '当前站点描述', 1, 1453452674),
 (8, 1, 'notice', '本系统商品均可正常购买。开源下载地址：github地址:&lt;a href=&quot;https://github.com/zlkbdotnet/zfaka/&quot; target=&quot;_blank&quot;&gt;https://github.com/zlkbdotnet/zfaka/&lt;/a&gt;', '首页公告', 1, 1453452674),
@@ -226,7 +227,7 @@ CREATE TABLE IF NOT EXISTS `t_order` (
   `status` tinyint(4) NOT NULL DEFAULT '0' COMMENT '状态0待支付,1待处理,2已完成,3处理失败,-1删除',
   `addtime` int(11) NOT NULL DEFAULT '0' COMMENT '下单时间',
   `paytime` int(11) NOT NULL DEFAULT '0' COMMENT '支付时间',
-  `tradeid` varchar(255) NOT NULL DEFAULT '' COMMENT '外部订单id',
+  `tradeid` varchar(255) NULL DEFAULT NULL COMMENT '外部订单id',
   `paymethod` varchar(255) NOT NULL DEFAULT '' COMMENT '支付渠道',
   `paymoney` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT '支付总金额',
   `kami` text NOT NULL DEFAULT '' COMMENT '卡密',
@@ -373,7 +374,10 @@ INSERT INTO `t_products_type` (`id`, `name`, `description`,`password`,`sort_num`
 --
 
 CREATE TABLE IF NOT EXISTS `t_seo` (
-  `id` int(11) NOT NULL
+  `id` int(11) NOT NULL,
+  `module` varchar(50) NOT NULL DEFAULT '',
+  `controller` varchar(50) NOT NULL DEFAULT '',
+  `action` varchar(50) NOT NULL DEFAULT ''
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- --------------------------------------------------------
@@ -404,7 +408,7 @@ CREATE TABLE IF NOT EXISTS `t_user` (
   `groupid` int(11) NOT NULL DEFAULT '1' COMMENT '分组ID',
   `nickname` varchar(255) NOT NULL DEFAULT '' COMMENT '用户名',
   `password` varchar(255) NOT NULL DEFAULT '' COMMENT '密码',
-  `email` varchar(255) NOT NULL DEFAULT '' COMMENT '邮箱',
+  `email` varchar(150) NOT NULL DEFAULT '' COMMENT '邮箱',
   `qq` varchar(20) NOT NULL DEFAULT '' COMMENT 'qq',
   `mobilephone` varchar(15) NOT NULL DEFAULT '' COMMENT '手机',
   `money` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT '余额',
@@ -414,11 +418,8 @@ CREATE TABLE IF NOT EXISTS `t_user` (
 ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4;
 
 --
--- 转存表中的数据 `t_user`
+-- 不预置任何测试会员账号
 --
-
--- INSERT INTO `t_user` (`id`, `groupid`, `nickname`, `password`, `email`, `qq`, `mobilephone`, `money`, `integral`, `tag`, `createtime`) VALUES
--- (1, 1, '测试账户', 'e10adc3949ba59abbe56e057f20f883e', '43036456@qq.com', '43036456', '13717335559', '0.00', 0, '资料空白是大帅锅', 1525857488);
 
 -- --------------------------------------------------------
 
@@ -452,7 +453,7 @@ INSERT INTO `t_user_group` (`id`, `name`, `remark`, `discount`) VALUES
 CREATE TABLE IF NOT EXISTS `t_user_login_logs` (
   `id` int(11) NOT NULL,
   `userid` int(11) NOT NULL DEFAULT '0' COMMENT '用户id',
-  `ip` varchar(25) NOT NULL DEFAULT '' COMMENT '登录ip',
+  `ip` varchar(45) NOT NULL DEFAULT '' COMMENT '登录ip',
   `addtime` int(11) NOT NULL DEFAULT '0' COMMENT '登录时间'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -471,13 +472,15 @@ ALTER TABLE `t_admin_login_log`
 -- Indexes for table `t_admin_user`
 --
 ALTER TABLE `t_admin_user`
-  ADD PRIMARY KEY (`id`);
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uk_email` (`email`);
 
 --
 -- Indexes for table `t_config`
 --
 ALTER TABLE `t_config`
-  ADD PRIMARY KEY (`id`);
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uk_name` (`name`);
 
 --
 -- Indexes for table `t_config_cat`
@@ -501,7 +504,8 @@ ALTER TABLE `t_email_code`
 -- Indexes for table `t_email_queue`
 --
 ALTER TABLE `t_email_queue`
-  ADD PRIMARY KEY (`id`);
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_status_isdelete` (`status`,`isdelete`);
 
 --
 -- Indexes for table `t_help`
@@ -513,25 +517,36 @@ ALTER TABLE `t_help`
 -- Indexes for table `t_order`
 --
 ALTER TABLE `t_order`
-  ADD PRIMARY KEY (`id`);
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uk_orderid` (`orderid`),
+  ADD UNIQUE KEY `uk_tradeid` (`tradeid`(180)),
+  ADD KEY `idx_status_isdelete_addtime` (`status`,`isdelete`,`addtime`),
+  ADD KEY `idx_email_addtime` (`email`(100),`addtime`),
+  ADD KEY `idx_ip_addtime` (`ip`(45),`addtime`),
+  ADD KEY `idx_userid` (`userid`),
+  ADD KEY `idx_pid` (`pid`);
 
 --
 -- Indexes for table `t_payment`
 --
 ALTER TABLE `t_payment`
-  ADD PRIMARY KEY (`id`);
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uk_alias` (`alias`);
 
 --
 -- Indexes for table `t_products`
 --
 ALTER TABLE `t_products`
-  ADD PRIMARY KEY (`id`);
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_typeid_active_isdelete` (`typeid`,`active`,`isdelete`),
+  ADD KEY `idx_active_isdelete` (`active`,`isdelete`);
 
 --
 -- Indexes for table `t_products_card`
 --
 ALTER TABLE `t_products_card`
-  ADD PRIMARY KEY (`id`);
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_pid_active_isdelete` (`pid`,`active`,`isdelete`);
 
 --
 -- Indexes for table `t_products_type`
@@ -555,7 +570,8 @@ ALTER TABLE `t_ticket`
 -- Indexes for table `t_user`
 --
 ALTER TABLE `t_user`
-  ADD PRIMARY KEY (`id`);
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uk_email` (`email`);
 
 --
 -- Indexes for table `t_user_group`

@@ -4,7 +4,7 @@ layui.define(['layer', 'form'], function(exports){
 	var form = layui.form;
 
 	form.verify({
-		passwd: [/^[\S]{6,16}$/,'密码必须6到16位，除空格外的任意字符'],
+		passwd: [/^[\S]{6,72}$/,'密码必须6到72位，除空格外的任意字符'],
 		passwdnew: function(value){
 			var passwd = $('#L_nowpass').val();
 			if (value==passwd) {
@@ -16,14 +16,9 @@ layui.define(['layer', 'form'], function(exports){
 			if (value!=passwd) {
 				return '两次输入的密码不一致';
 			}
-		},
-		qq:function(value){
-			if (value != ''&& !/^[1-9][0-9]{5,10}$/.test(value)) {
-				return '请输入正确的QQ号码';
-			}
 		}
 	});
-	
+
 	//修改邮箱账户
 	form.on('submit(email)', function(data){
 		data.field.csrf_token = TOKEN;
@@ -41,10 +36,10 @@ layui.define(['layer', 'form'], function(exports){
 					content: res.msg,
 					btn: ['确定'],
 					yes: function(index, layero){
-					    location.reload();
+					    location.href = '/'+ADMIN_DIR+'/login';
 					},
-					cancel: function(){ 
-					    location.reload();
+					cancel: function(){
+					    location.href = '/'+ADMIN_DIR+'/login';
 					}
 				});
 			} else {
@@ -60,7 +55,7 @@ layui.define(['layer', 'form'], function(exports){
 
 		return false; //阻止表单跳转。
 	});
-	
+
 	//修改密码
 	form.on('submit(pass)', function(data){
 
@@ -79,10 +74,10 @@ layui.define(['layer', 'form'], function(exports){
 					content: res.msg,
 					btn: ['确定'],
 					yes: function(index, layero){
-					    location.reload();
+					    location.href = '/'+ADMIN_DIR+'/login';
 					},
-					cancel: function(){ 
-					    location.reload();
+					cancel: function(){
+					    location.href = '/'+ADMIN_DIR+'/login';
 					}
 				});
 			} else {

@@ -82,6 +82,7 @@ layui.define(['layer', 'table', 'form','layedit','upload'], function(exports){
 	form.on('submit(edit)', function(data){
 		layedit.sync(edit_description);
 		data.field.csrf_token = TOKEN;
+		data.field.qty = $('#qty').val() || '0';
 		data.field.description = layedit.getContent(edit_description);
 		var i = layer.load(2,{shade: [0.5,'#fff']});
 		$.ajax({
@@ -131,7 +132,7 @@ layui.define(['layer', 'table', 'form','layedit','upload'], function(exports){
 		elem: '#upload'
 		,accept:'images'
 		,acceptMime: 'image/*'
-		,size:5120
+		,size:4096
 		,auto:false
 		,before: function(obj){
 			//预读本地文件示例，不支持ie8
@@ -159,6 +160,7 @@ layui.define(['layer', 'table', 'form','layedit','upload'], function(exports){
 		data.field.csrf_token = TOKEN;
 		var i = layer.load(2,{shade: [0.5,'#fff']});
 		var formData = new FormData(document.getElementById("products_imgurl_form"));
+		formData.set('csrf_token', TOKEN);
 		$.ajax({
 			url: '/'+ADMIN_DIR+'/products/imgurlajax',
 			type: 'POST',

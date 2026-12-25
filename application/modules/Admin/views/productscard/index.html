@@ -26,7 +26,7 @@
 									<option value="0" >筛选商品</option>
                                     <?php if(!empty($products)):?>
                                     <?php foreach($products AS $p):?>
-                                    <option value="<?php echo $p['id'];?>"><?php echo $p['name'];?></option>
+                                    <option value="<?php echo h($p['id']);?>"><?php echo h($p['name']);?></option>
                                     <?php endforeach;?>
                                     <?php endif;?>
 								</select>
@@ -83,7 +83,11 @@
                 {{# } }}
             </script>
             <script type="text/html" id="opt">
-				<a data-href="/<?php echo ADMIN_DIR;?>/productscard/delete/?id={{d.id}}" class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>
+				{{# if(Number(d.active) === 0){ }}
+				<a data-href="/<?php echo ADMIN_DIR;?>/productscard/delete/?id={{d.id}}" data-deltip="确定删除该未使用卡密并扣减库存吗？" class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>
+				{{# } else { }}
+				<span class="layui-word-aux">不可删</span>
+				{{# } }}
             </script>
         </div>
     </div>

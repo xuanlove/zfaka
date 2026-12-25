@@ -53,14 +53,14 @@ class Pagination {
 	 */
 	public function __construct($params = array())
 	{
-		if (count($params) > 0)
+		if (is_array($params) && count($params) > 0)
 		{
 			$this->initialize($params);
 		}
 
 		if ($this->anchor_class != '')
 		{
-			$this->anchor_class = 'class="'.$this->anchor_class.'" ';
+			$this->anchor_class = 'class="' . h((string)$this->anchor_class) . '" ';
 		}
 
 	}
@@ -76,11 +76,11 @@ class Pagination {
 	 */
 	function initialize($params = array())
 	{
-		if (count($params) > 0)
+		if (is_array($params) && count($params) > 0)
 		{
 			foreach ($params as $key => $val)
 			{
-				if (isset($this->$key))
+				if (is_string($key) && isset($this->$key))
 				{
 					$this->$key = $val;
 				}
@@ -98,28 +98,35 @@ class Pagination {
 	 */
 	function create_links()
 	{
-		//这里是我加的
-		if($this->get_post_params)
+		$getPostStrs = '';
+		if (is_array($this->get_post_params) && !empty($this->get_post_params))
 		{
-			//$this->Get_Post_Strs="&";
+			$queryParams = array();
 			foreach ($this->get_post_params as $key => $val)
 			{
-				$this->Get_Post_Strs.="&{$key}={$val}";
+				if (is_scalar($key) && (is_scalar($val) || $val === null)) {
+					$queryParams[(string)$key] = $val === null ? '' : (string)$val;
+				}
 			}
-			//$this->Get_Post_Strs=trim($this->Get_Post_Strs,'&');
+			if (!empty($queryParams)) {
+				$getPostStrs = '&' . http_build_query($queryParams, '', '&');
+			}
 		}
-		
+		$this->Get_Post_Strs = $getPostStrs;
+
+		$this->per_page = (int)$this->per_page;
+		$this->total_rows = (int)$this->total_rows;
 		// If our item count or per-page total is zero there is no need to continue.
-		if ($this->total_rows == 0 OR $this->per_page == 0)
+		if ($this->total_rows <= 0 OR $this->per_page <= 0)
 		{
 			return '';
 		}
 
 		// Calculate the total number of pages
-		$num_pages = ceil($this->total_rows / $this->per_page);
+		$num_pages = (int)ceil($this->total_rows / $this->per_page);
 
 		// Is there only one page? Hm... nothing more to do here then.
-		if ($num_pages == 1)
+		if ($num_pages <= 1)
 		{
 			return '';
 		}
@@ -133,7 +140,7 @@ class Pagination {
 		{
 			$base_page = 0;
 		}
-		
+
 		// Set current page to 1 if using page numbers instead of offset
 		if ($this->use_page_numbers AND $this->cur_page == 0)
 		{
@@ -144,13 +151,14 @@ class Pagination {
 
 		if ($this->num_links < 1)
 		{
-			show_error('Your number of links must be a positive number.');
+			throw new \InvalidArgumentException('Your number of links must be a positive number.');
 		}
 
 		if ( ! is_numeric($this->cur_page))
 		{
 			$this->cur_page = $base_page;
 		}
+		$this->cur_page = (int)$this->cur_page;
 
 		// Is the page number beyond the result range?
 		// If so we show the last page
@@ -170,31 +178,25 @@ class Pagination {
 		}
 
 		$uri_page_number = $this->cur_page;
-		
+
 		if ( ! $this->use_page_numbers)
 		{
-			$this->cur_page = floor(($this->cur_page/$this->per_page) + 1);
+			$this->cur_page = (int)floor(($this->cur_page/$this->per_page) + 1);
 		}
 
-		// Calculate the start and end numbers. These determine
-		// which number to start and end the digit links with
+		// Calculate the start and end numbers. These determine which number to start and end the digit links with
 		$start = (($this->cur_page - $this->num_links) > 0) ? $this->cur_page - ($this->num_links - 1) : 1;
 		$end   = (($this->cur_page + $this->num_links) < $num_pages) ? $this->cur_page + $this->num_links : $num_pages;
 
-		// Is pagination being used over GET or POST?  If get, add a per_page query
-		// string. If post, add a trailing slash to the base URL if needed
-		
-			$this->base_url = rtrim($this->base_url).'?'.$this->query_string_segment.'=';
-		
-
-		// And here we go...
-		$output = '';
+		$this->base_url = rtrim((string)$this->base_url) . '?' . rawurlencode((string)$this->query_string_segment) . '=';
+		$firstBaseUrl = ($this->first_url == '') ? $this->base_url : (string)$this->first_url;
 
 		// Render the "First" link
+		$output = '';
 		if  ($this->first_link !== FALSE AND $this->cur_page > ($this->num_links + 1) AND $this->first_last_link !== FALSE)
 		{
-			$first_url = ($this->first_url == '') ? $this->base_url : $this->first_url;
-			$output .= $this->first_tag_open.'<a '.$this->anchor_class.'href="'.$first_url.$this->Get_Post_Strs.'">'.$this->first_link.'</a>'.$this->first_tag_close;
+			$href = $firstBaseUrl . $this->Get_Post_Strs;
+			$output .= $this->first_tag_open.'<a '.$this->anchor_class.'href="' . h($href) . '">' . $this->first_link . '</a>'.$this->first_tag_close;
 		}
 
 		// Render the "previous" link
@@ -211,22 +213,24 @@ class Pagination {
 
 			if ($i == 0 && $this->first_url != '')
 			{
-				$output .= $this->prev_tag_open.'<a '.$this->anchor_class.'href="'.$this->first_url.$this->Get_Post_Strs.'">'.$this->prev_link.'</a>'.$this->prev_tag_close;
+				$href = (string)$this->first_url . $this->Get_Post_Strs;
+				$output .= $this->prev_tag_open.'<a '.$this->anchor_class.'href="' . h($href) . '">' . $this->prev_link . '</a>'.$this->prev_tag_close;
 			}
 			else
 			{
 				$i = ($i == 0) ? '' : $this->prefix.$i.$this->suffix;
-				$output .= $this->prev_tag_open.'<a '.$this->anchor_class.'href="'.$this->base_url.$i.$this->Get_Post_Strs.'">'.$this->prev_link.'</a>'.$this->prev_tag_close;
+				$href = $this->base_url . $i . $this->Get_Post_Strs;
+				$output .= $this->prev_tag_open.'<a '.$this->anchor_class.'href="' . h($href) . '">' . $this->prev_link . '</a>'.$this->prev_tag_close;
 			}
 		}else{
-			$output .= $this->disable_tag.'<a '.$this->anchor_class.'href="javascript:;">'.$this->prev_link.'</a>'.$this->prev_tag_close;
+			$output .= $this->disable_tag.'<a '.$this->anchor_class.'href="javascript:;">' . $this->prev_link . '</a>'.$this->prev_tag_close;
 		}
 
 		// Render the pages
 		if ($this->display_pages !== FALSE)
 		{
 			// Write the digit links
-			for ($loop = $start -1; $loop <= $end; $loop++)
+			for ($loop = $start - 1; $loop <= $end; $loop++)
 			{
 				if ($this->use_page_numbers)
 				{
@@ -249,13 +253,14 @@ class Pagination {
 
 						if ($n == '' && $this->first_url != '')
 						{
-							$output .= $this->num_tag_open.'<a '.$this->anchor_class.'href="'.$this->first_url.$this->Get_Post_Strs.'">'.$loop.'</a>'.$this->num_tag_close;
+							$href = (string)$this->first_url . $this->Get_Post_Strs;
+							$output .= $this->num_tag_open.'<a '.$this->anchor_class.'href="' . h($href) . '">' . $loop . '</a>'.$this->num_tag_close;
 						}
 						else
 						{
 							$n = ($n == '') ? '' : $this->prefix.$n.$this->suffix;
-
-							$output .= $this->num_tag_open.'<a '.$this->anchor_class.'href="'.$this->base_url.$n.$this->Get_Post_Strs.'">'.$loop.'</a>'.$this->num_tag_close;
+							$href = $this->base_url . $n . $this->Get_Post_Strs;
+							$output .= $this->num_tag_open.'<a '.$this->anchor_class.'href="' . h($href) . '">' . $loop . '</a>'.$this->num_tag_close;
 						}
 					}
 				}
@@ -274,9 +279,10 @@ class Pagination {
 				$i = ($this->cur_page * $this->per_page);
 			}
 
-			$output .= $this->next_tag_open.'<a '.$this->anchor_class.'href="'.$this->base_url.$this->prefix.$i.$this->suffix.$this->Get_Post_Strs.'">'.$this->next_link.'</a>'.$this->next_tag_close;
+			$href = $this->base_url . $this->prefix . $i . $this->suffix . $this->Get_Post_Strs;
+			$output .= $this->next_tag_open.'<a '.$this->anchor_class.'href="' . h($href) . '">' . $this->next_link . '</a>'.$this->next_tag_close;
 		}else{
-			$output .= $this->disable_tag.'<a '.$this->anchor_class.' href="javascript:;">'.$this->next_link.'</a>'.$this->next_tag_close;
+			$output .= $this->disable_tag.'<a ' . $this->anchor_class . 'href="javascript:;">' . $this->next_link . '</a>'.$this->next_tag_close;
 		}
 
 		// Render the "Last" link
@@ -290,18 +296,18 @@ class Pagination {
 			{
 				$i = (($num_pages * $this->per_page) - $this->per_page);
 			}
-			$output .= $this->last_tag_open.'<a '.$this->anchor_class.'href="'.$this->base_url.$this->prefix.$i.$this->suffix.$this->Get_Post_Strs.'">'.$this->last_link.'</a>'.$this->last_tag_close;
+			$href = $this->base_url . $this->prefix . $i . $this->suffix . $this->Get_Post_Strs;
+			$output .= $this->last_tag_open.'<a '.$this->anchor_class.'href="' . h($href) . '">' . $this->last_link . '</a>'.$this->last_tag_close;
 		}
 
         // Render the Total Rows
         if ($this->display_total_page !== FALSE AND (int)$this->total_rows)
         {
-            $total_page=ceil($this->total_rows/$this->per_page);
+            $total_page=(int)ceil($this->total_rows/$this->per_page);
 			$output .= $this->total_page_tag_open.$total_page.$this->total_page_tag_close;
         }
 
-		// Kill double slashes.  Note: Sometimes we can end up with a double slash
-		// in the penultimate link so we'll kill all double slashes.
+		// Kill double slashes (不在已转义的查询参数中产生影响，因为参数已 urlencode)
 		$output = preg_replace("#([^:])//+#", "\\1/", $output);
 
 		// Add the wrapper HTML if exists

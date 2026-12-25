@@ -58,12 +58,23 @@ class zfbf2f
 	public function notify(array $payconfig)
 	{
 		try {
-			file_put_contents(YEWU_FILE, CUR_DATETIME.'-'.json_encode($_POST).PHP_EOL, FILE_APPEND);
+			file_put_contents(YEWU_FILE, CUR_DATETIME.'-'.json_encode($_POST).PHP_EOL, FILE_APPEND | LOCK_EX);
 			unset($_POST['paymethod']);
-			$callback = new \Pay\zfbf2f\callback();
-			return $ret = Notify::run("ali_charge", $payconfig,$callback);// 处理回调，内部进行了签名检查	
-		} catch (\Exception $e) {
-			return 'error|Exception:'.$e->getMessage();
+			$config = [
+				'use_sandbox' => !empty($payconfig['use_sandbox']),
+				'app_id' => $payconfig['app_id'],
+				'sign_type' => $payconfig['sign_type'],
+				'ali_public_key' => $payconfig['ali_public_key'],
+				'rsa_private_key' => $payconfig['rsa_private_key'],
+				'notify_url' => '',
+				'return_url' => '',
+				'return_raw' => true
+			];
+			$callback = new \Pay\zfbf2f\callback($payconfig['app_id']);
+			return Notify::run("ali_charge", $config, $callback);
+		} catch (\Throwable $e) {
+			file_put_contents(YEWU_FILE, CUR_DATETIME.'-notify err:'.$e->getMessage().PHP_EOL, FILE_APPEND | LOCK_EX);
+			return 'fail';
 		}
 	}
 	

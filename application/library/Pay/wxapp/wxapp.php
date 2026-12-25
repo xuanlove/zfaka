@@ -61,12 +61,24 @@ class wxapp
 	public function notify(array $payconfig)
 	{
 		try {
-			file_put_contents(YEWU_FILE, CUR_DATETIME.'-'.json_encode($_POST).PHP_EOL, FILE_APPEND);
-			unset($_POST['paymethod']);
-			$callback = new \Pay\wxapp\callback();
-			return $ret = Notify::run("wx_charge", $payconfig,$callback);// 处理回调，内部进行了签名检查	
-		} catch (\Exception $e) {
-			return 'error|Exception:'.$e->getMessage();
+			file_put_contents(YEWU_FILE, CUR_DATETIME.'-'.json_encode($_POST).PHP_EOL, FILE_APPEND | LOCK_EX);
+			$webcfg = \Helper::load('config')->getConfig();
+			$weburl = !empty($webcfg['weburl']) ? rtrim((string)$webcfg['weburl'], '/') : 'http://localhost';
+			$config = [
+				'use_sandbox' => false,
+				'app_id' => $payconfig['app_id'],
+				'mch_id' => $payconfig['configure3'],
+				'md5_key' => $payconfig['app_secret'],
+				'sign_type' => !empty($payconfig['sign_type']) ? $payconfig['sign_type'] : 'MD5',
+				'fee_type'  => 'CNY',
+				'notify_url' => $weburl . '/product/notify/?paymethod=' . $this->paymethod,
+				'return_raw' => true
+			];
+			$callback = new \Pay\wxapp\callback($payconfig['configure3'], $payconfig['app_id']);
+			return Notify::run("wx_charge", $config, $callback);
+		} catch (\Throwable $e) {
+			file_put_contents(YEWU_FILE, CUR_DATETIME.'-notify err:'.$e->getMessage().PHP_EOL, FILE_APPEND | LOCK_EX);
+			return '<xml><return_code><![CDATA[FAIL]]></return_code><return_msg><![CDATA[处理异常]]></return_msg></xml>';
 		}
 	}
 	

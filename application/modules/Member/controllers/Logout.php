@@ -17,14 +17,15 @@ class LogoutController extends MemberBasicController
 
     public function indexAction()
     {
-        if (!$this->login OR !$this->userid) {
-            $this->redirect("/member/login/");
-            return FALSE;
-        }
         $referer_url = $this->get('referer_url', false);
         $this->unsetSession('uinfo');
-        $referer_url = $referer_url ? $referer_url : '/member/login/';
-        $referer_url = str_replace('//', '/', $referer_url);
-        $this->redirect($referer_url);
+        $target = safeLocalUrl($referer_url, '/member/login/');
+        // 二次防护：URL 解码后也不允许出现以 // 开头的协议相对地址
+        $decodedTarget = is_string($target) ? rawurldecode($target) : '';
+        if (!is_string($target) || $target === '' || strpos($decodedTarget, '//') === 0) {
+            $target = '/member/login/';
+        }
+        $this->redirect($target);
+        return FALSE;
     }
 }

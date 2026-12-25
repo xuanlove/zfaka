@@ -1,7 +1,7 @@
 <?php
 
 /*
- * 功能：后台中心－商品管理
+ * 功能：后台中心－商品批发折扣管理
  * Author:资料空白
  * Date:20180509
  */
@@ -10,7 +10,7 @@ class ProductspifaController extends AdminBasicController
 {
 	private $m_products;
 	private $m_products_pifa;
-	
+
     public function init()
     {
         parent::init();
@@ -24,10 +24,14 @@ class ProductspifaController extends AdminBasicController
             $this->redirect('/'.ADMIN_DIR."/login");
             return FALSE;
         }
-		$id = $this->get('id');
-		if($id AND $id>0){
+		$id = (int)$this->get('id');
+		if($id > 0){
 			$data = array();
 			$product=$this->m_products->SelectByID('',$id);
+			if(!is_array($product) || empty($product)){
+				$this->redirect('/'.ADMIN_DIR."/products");
+				return FALSE;
+			}
 			$data['product'] = $product;
 			$this->getView()->assign($data);
 		}else{
@@ -43,36 +47,31 @@ class ProductspifaController extends AdminBasicController
             $data = array('code' => 1000, 'msg' => '请登录');
 			Helper::response($data);
         }
-		
-		$page = $this->get('page');
-		$page = is_numeric($page) ? $page : 1;
-		
-		$limit = $this->get('limit');
-		$limit = is_numeric($limit) ? $limit : 10;
-		
-		$pid = $this->get('pid');
-		
-		if($pid AND is_numeric($pid) AND $pid>0){
+
+		$page = (int)$this->get('page');
+		$page = $page >= 1 ? $page : 1;
+
+		$limit = (int)$this->get('limit');
+		if ($limit < 1 || $limit > 100) {
+			$limit = 10;
+		}
+
+		$pid = (int)$this->get('pid');
+
+		if($pid > 0){
 			$where = array('pid'=>$pid,'isdelete'=>0);
 			$total = $this->m_products_pifa->Where($where)->Total();
 			if ($total > 0) {
-				if ($page > 0 && $page < (ceil($total / $limit) + 1)) {
+				$maxPage = (int)ceil($total / $limit);
+				if ($page <= $maxPage) {
 					$pagenum = ($page - 1) * $limit;
 				} else {
 					$pagenum = 0;
 				}
-				$limits = "{$pagenum},{$limit}";
-				$items = $this->m_products_pifa->Where($where)->Limit($limits)->Order(array('qty'=>'ASC'))->Select();
-				$product = $this->m_products->SelectByID('',$pid);
-				if (empty($items)) {
-					if($product['iszhekou']>0){
-						$this->m_products->UpdateByID(array('iszhekou'=>0),$pid);
-					}
+				$items = $this->m_products_pifa->Where($where)->Limit((int)$pagenum, (int)$limit)->Order(array('qty'=>'ASC'))->Select();
+				if (!is_array($items) || empty($items)) {
 					$data = array('code'=>1002,'count'=>0,'data'=>array(),'msg'=>'无数据');
 				} else {
-					if($product['iszhekou']<1){
-						$this->m_products->UpdateByID(array('iszhekou'=>1),$pid);
-					}
 					$data = array('code'=>0,'count'=>$total,'data'=>$items,'msg'=>'有数据');
 				}
 			} else {
@@ -83,146 +82,151 @@ class ProductspifaController extends AdminBasicController
 		}
 		Helper::response($data);
 	}
-	
+
     public function editAction()
     {
         if ($this->AdminUser==FALSE AND empty($this->AdminUser)) {
             $this->redirect('/'.ADMIN_DIR."/login");
             return FALSE;
         }
-		$id = $this->get('id');
-		if($id AND is_numeric($id) AND $id>0){
+		$id = (int)$this->get('id');
+		if($id > 0){
 			$data = array();
 			$pifa = $this->m_products_pifa->SelectByID('',$id);
-			if(!empty($pifa)){
+			if(is_array($pifa) && !empty($pifa)){
 				$product = $this->m_products->SelectByID('',$pifa['pid']);
-				if(!empty($product)){
+				if(is_array($product) && !empty($product)){
 					$data['pifa'] = $pifa;
 					$data['product'] = $product;
 					$this->getView()->assign($data);
-				}else{
-					$this->redirect('/'.ADMIN_DIR."/products");
-					return FALSE;
+					return;
 				}
-			}else{
-				$this->redirect('/'.ADMIN_DIR."/products");
-				return FALSE;
 			}
-		}else{
-            $this->redirect('/'.ADMIN_DIR."/products");
-            return FALSE;
 		}
+		$this->redirect('/'.ADMIN_DIR."/products");
+		return FALSE;
     }
-	
-	
+
+
     public function addAction()
     {
         if ($this->AdminUser==FALSE AND empty($this->AdminUser)) {
             $this->redirect('/'.ADMIN_DIR."/login");
             return FALSE;
         }
-		$pid = $this->get('pid');
-		if($pid AND is_numeric($pid) AND $pid>0){
+		$pid = (int)$this->get('pid');
+		if($pid > 0){
 			$data = array();
 			$product = $this->m_products->SelectByID('',$pid);
-			if(!empty($product)){
+			if(is_array($product) && !empty($product)){
 				$data['product'] = $product;
 				$data['pid'] = $pid;
 				$this->getView()->assign($data);
-			}else{
-				$this->redirect('/'.ADMIN_DIR."/products");
-				return FALSE;
+				return;
 			}
-		}else{
-            $this->redirect('/'.ADMIN_DIR."/products");
-            return FALSE;
 		}
+		$this->redirect('/'.ADMIN_DIR."/products");
+		return FALSE;
     }
-	
+
 	public function editajaxAction()
 	{
 		if ($this->AdminUser==FALSE AND empty($this->AdminUser)) {
             $data = array('code' => 1000, 'msg' => '请登录');
 			Helper::response($data);
-        }		$method = $this->getPost('method',false);
-		$qty = $this->getPost('qty');
-		$discount = $this->getPost('discount');
-		$id = $this->getPost('id');
-		$pid = $this->getPost('pid');
-		$tag = $this->getPost('tag');
-		$csrf_token = $this->getPost('csrf_token');
-		
-		$data = array();
-		
-		if($method AND $qty AND $discount AND $csrf_token){
-			if ($this->VerifyCsrfToken($csrf_token)) {
-				if($qty<0){
-					$data = array('code' => 1001, 'msg' => '数量有误');
-					Helper::response($data);
-				}
-				
-				if($discount<=0.00 OR $discount>=1.00){
-					$data = array('code' => 1002, 'msg' => '折扣有误');
-					Helper::response($data);	
-				}
-				
-				$tag = getRawText($tag);
-				
-				$m = array(
-					'qty'=>$qty,
-					'discount'=>$discount,
-					'tag'=>$tag,
-				);
-				if($method == 'edit' AND $id>0){
-					$u = $this->m_products_pifa->UpdateByID($m,$id);
-					if($u){
-						$data = array('code' => 1, 'msg' => '更新成功');
-					}else{
-						$data = array('code' => 1003, 'msg' => '更新失败');
-					}
-					//更新商品状态
-					$this->m_products->UpdateByID(array('iszhekou'=>1),$pid);
-				}elseif($method == 'add'){
-					if($pid<0){
-						$data = array('code' => 1001, 'msg' => '商品ID错误');
-						Helper::response($data);
-					}
-					$m['addtime'] = time();
-					$m['pid'] = $pid;
-					$u = $this->m_products_pifa->Insert($m);
-					if($u){
-						$data = array('code' => 1, 'msg' => '新增成功');
-						//更新商品状态
-						$this->m_products->UpdateByID(array('iszhekou'=>1),$pid);
-					}else{
-						$data = array('code' => 1003, 'msg' => '新增失败');
-					}
-				}else{
-					$data = array('code' => 1002, 'msg' => '未知方法');
-				}
-			} else {
-                $data = array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!');
-            }
-		}else{
-			$data = array('code' => 1000, 'msg' => '丢失参数');
+        }
+		$method = $this->getPost('method',false);
+		$qty = $this->getPost('qty',false);
+		$discount = $this->getPost('discount',false);
+		$id = (int)$this->getPost('id',false);
+		$pid = (int)$this->getPost('pid',false);
+		$tag = $this->getPost('tag',false);
+
+		if (!is_string($method) || !in_array($method, array('edit', 'add'), true)) {
+			Helper::response(array('code' => 1002, 'msg' => '未知方法'));
 		}
-		Helper::response($data);
+		if (!$this->VerifyCsrfToken()) {
+			Helper::response(array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!'));
+		}
+
+		if (!is_numeric($qty) || (float)$qty != (int)$qty || (int)$qty < 1) {
+			Helper::response(array('code' => 1001, 'msg' => '数量有误'));
+		}
+		if (!is_numeric($discount) || (float)$discount <= 0.0 || (float)$discount >= 1.0) {
+			Helper::response(array('code' => 1002, 'msg' => '折扣有误'));
+		}
+
+		$qty = (int)$qty;
+		$discount = (float)$discount;
+		$tagClean = $tag;
+		if (!is_string($tagClean)) {
+			$tagClean = '';
+		}
+		$tagClean = trim(str_replace(array('<', '>', "\0"), '', stripHTML($tagClean, true)));
+		if (function_exists('mb_substr')) {
+			$tagClean = mb_substr($tagClean, 0, 255, 'UTF-8');
+		} else {
+			$tagClean = substr($tagClean, 0, 255);
+		}
+
+		$m = array(
+			'qty'=>$qty,
+			'discount'=>$discount,
+			'tag'=>$tagClean,
+		);
+
+		if($method == 'edit'){
+			if ($id <= 0) {
+				Helper::response(array('code' => 1001, 'msg' => 'ID错误'));
+			}
+			$pifaRow = $this->m_products_pifa->Where(array('id'=>$id,'isdelete'=>0))->SelectOne();
+			if (!is_array($pifaRow) || empty($pifaRow)) {
+				Helper::response(array('code' => 1003, 'msg' => '记录不存在'));
+			}
+			$u = $this->m_products_pifa->Where(array('id'=>$id,'isdelete'=>0))->UpdateOne($m);
+			if($u !== false){
+				$this->syncProductDiscountFlag((int)$pifaRow['pid']);
+				Helper::response(array('code' => 1, 'msg' => '更新成功'));
+			}else{
+				Helper::response(array('code' => 1003, 'msg' => '更新失败'));
+			}
+		}else{
+			if ($pid <= 0) {
+				Helper::response(array('code' => 1001, 'msg' => '商品ID错误'));
+			}
+			$product = $this->m_products->Where(array('id'=>$pid,'isdelete'=>0))->SelectOne();
+			if (!is_array($product) || empty($product)) {
+				Helper::response(array('code' => 1001, 'msg' => '商品不存在'));
+			}
+			$m['addtime'] = time();
+			$m['pid'] = $pid;
+			$u = $this->m_products_pifa->Insert($m);
+			if($u !== false){
+				$this->syncProductDiscountFlag($pid);
+				Helper::response(array('code' => 1, 'msg' => '新增成功'));
+			}else{
+				Helper::response(array('code' => 1003, 'msg' => '新增失败'));
+			}
+		}
 	}
-	
+
     public function deleteAction()
     {
         if ($this->AdminUser==FALSE AND empty($this->AdminUser)) {
             $data = array('code' => 1000, 'msg' => '请登录');
 			Helper::response($data);
         }
-		$id = $this->get('id');
-		$csrf_token = $this->getPost('csrf_token', false);
-        if (FALSE != $id AND is_numeric($id) AND $id > 0) {
-			if ($this->VerifyCsrfToken($csrf_token)) {
-				$delete = $this->m_products_pifa->UpdateByID(array('isdelete'=>1),$id);
-				if($delete){
-					$where = array('pid'=>$pid,'isdelete'=>0);
-					$total = $this->m_products_pifa->Where($where)->Total();
+		$id = (int)$this->get('id');
+        if ($id > 0) {
+			if ($this->VerifyCsrfToken()) {
+				$pifaRow = $this->m_products_pifa->Where(array('id'=>$id,'isdelete'=>0))->SelectOne();
+				if (!is_array($pifaRow) || empty($pifaRow)) {
+					Helper::response(array('code' => 1003, 'msg' => '记录不存在或已删除', 'data' => ''));
+				}
+				$pid = (int)$pifaRow['pid'];
+				$delete = $this->m_products_pifa->Where(array('id'=>$id,'isdelete'=>0))->UpdateOne(array('isdelete'=>1));
+				if($delete !== false){
+					$this->syncProductDiscountFlag($pid);
 					$data = array('code' => 1, 'msg' => '删除成功', 'data' => '');
 				}else{
 					$data = array('code' => 1003, 'msg' => '删除失败', 'data' => '');
@@ -235,5 +239,15 @@ class ProductspifaController extends AdminBasicController
         }
        Helper::response($data);
     }
-	
+
+	private function syncProductDiscountFlag($pid)
+	{
+		$pid = (int)$pid;
+		if ($pid <= 0) {
+			return;
+		}
+		$total = $this->m_products_pifa->Where(array('pid'=>$pid,'isdelete'=>0))->Total();
+		$this->m_products->UpdateByID(array('iszhekou' => $total > 0 ? 1 : 0), $pid);
+	}
+
 }

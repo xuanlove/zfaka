@@ -10,7 +10,7 @@ layui.define(['layer', 'form'], function(exports){
             type: "POST",
             dataType: "json",
             url: '/'+ADMIN_DIR+'/index/updatecheckajax',
-            timeout: 10000, //ajax请求超时时间10s
+            timeout: 35000, //ajax请求超时时间35s，覆盖服务端最长30s版本查询
             data: {"csrf_token": TOKEN,'method':"updatecheck"}, //post数据
             success: function (res, textStatus) {
                 //从服务器得到数据，显示数据并继续查询
