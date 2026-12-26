@@ -8,7 +8,7 @@
 
 class IndexController extends AdminBasicController
 {
-	private $github_url = "https://api.github.com/repos/zfaka-plus/zfaka/releases";
+	private $github_url = "https://api.github.com/repos/xuanlove/zfaka/releases";
 	private $remote_version = '';
 	private $m_order;
 
@@ -69,7 +69,7 @@ class IndexController extends AdminBasicController
 			$params = array(
 				'update'=>1,
 				'url'=>$this->github_url,
-				'zip'=>"https://github.com/zfaka-plus/zfaka/archive/refs/tags/{$this->remote_version}.zip",
+				'zip'=>"https://github.com/xuanlove/zfaka/archive/refs/tags/{$this->remote_version}.zip",
 				'remote_version'=>$this->remote_version,
 			);
 			$data = array('code' => 1, 'msg' => '有更新', 'data'=>$params);

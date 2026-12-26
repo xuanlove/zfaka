@@ -8,7 +8,7 @@
 set_time_limit(0);
 class UpgradeController extends AdminBasicController
 {
-	private $github_url = "https://api.github.com/repos/zfaka-plus/zfaka/releases";
+	private $github_url = "https://api.github.com/repos/xuanlove/zfaka/releases";
 	private $remote_version = '';
 
 	public function init()
@@ -40,7 +40,7 @@ class UpgradeController extends AdminBasicController
 				$data = array(
 					'url'=>$this->github_url,
 					'up_version'=>$up_version,
-					'zip'=>"https://github.com/zfaka-plus/zfaka/archive/refs/tags/{$up_version}.zip",
+					'zip'=>"https://github.com/xuanlove/zfaka/archive/refs/tags/{$up_version}.zip",
 				);
 				$this->getView()->assign($data);
 			} else {
@@ -83,8 +83,8 @@ class UpgradeController extends AdminBasicController
 		$extractDir = $tempBase . '/upgrade_extract_' . $up_version . '_' . bin2hex(random_bytes(4));
 
 		$urls = array(
-			"https://github.com/zfaka-plus/zfaka/archive/refs/tags/{$up_version}.zip",
-			"https://github.com/zfaka-plus/zfaka/archive/refs/tags/v{$up_version}.zip",
+			"https://github.com/xuanlove/zfaka/archive/refs/tags/{$up_version}.zip",
+			"https://github.com/xuanlove/zfaka/archive/refs/tags/v{$up_version}.zip",
 		);
 
 		$response = array('code' => 1000, 'msg' => '升级失败');
