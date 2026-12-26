@@ -52,7 +52,7 @@ class QueryController extends ProductBasicController
 			}
 		}
 
-		if ($zlkbmethod === 'contact' && isset($this->config['querycontactswitch']) && (int)$this->config['querycontactswitch'] < 0) {
+		if ($zlkbmethod === 'contact' && (empty($this->config['querycontactswitch']) || (int)$this->config['querycontactswitch'] < 1)) {
 			$this->show_message('error', '当前查询方式已关闭', '/');
 			return FALSE;
 		}
@@ -80,7 +80,7 @@ class QueryController extends ProductBasicController
 		$yzmOn = isset($this->config['yzmswitch']) && (int)$this->config['yzmswitch'] > 0;
 
 		if ($zlkbmethod === 'contact') {
-			if (isset($this->config['querycontactswitch']) && (int)$this->config['querycontactswitch'] < 0) {
+			if (empty($this->config['querycontactswitch']) || (int)$this->config['querycontactswitch'] < 1) {
 				Helper::response(array('code' => 1000, 'msg' => '当前查询方式已关闭'));
 			}
 			$chapwd = self::normalizeChapwd($this->getPost('chapwd', false));

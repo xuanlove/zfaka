@@ -195,13 +195,13 @@ class ForgetpwdController extends MemberBasicController
 		$weburl = isset($this->config['weburl']) && is_string($this->config['weburl']) ? trim($this->config['weburl']) : '';
 		if (!$this->isValidWebUrl($weburl)) {
 			$this->writeServerLog('Forgetpwd disabled: invalid weburl config');
-			return Helper::response(array('code' => 1000, 'msg' => '站点链接配置异常，请联系管理员'));
+			return Helper::response($uniformOk);
 		}
 
 		$emainConfig = $this->m_email->getConfig();
 		if (!is_array($emainConfig) || empty($emainConfig) || empty($emainConfig['sendmail']) || empty($emainConfig['host'])) {
 			$this->writeServerLog('Forgetpwd mail config is empty or missing sendmail/host');
-			return Helper::response(array('code' => 1007, 'msg' => '邮件发送失败，请稍后再试'));
+			return Helper::response($uniformOk);
 		}
 
 		$this->m_email_code->Where('(email = ? OR userid = ?)', array($email, $userId))
@@ -229,7 +229,7 @@ class ForgetpwdController extends MemberBasicController
 		$insertId = $this->m_email_code->Insert($m);
 		if ($insertId === false || (int)$insertId <= 0) {
 			$this->writeServerLog('Forgetpwd failed to insert email_code row');
-			return Helper::response(array('code' => 1007, 'msg' => '邮件发送失败，请稍后再试'));
+			return Helper::response($uniformOk);
 		}
 		$codeId = (int)$insertId;
 
@@ -266,7 +266,7 @@ class ForgetpwdController extends MemberBasicController
 
 		$this->m_email_code->UpdateByID(array('status' => 0, 'checkedStatus' => 1, 'result' => '邮件发送失败'), $codeId);
 		$this->writeServerLog('Forgetpwd mail send failed to ' . $email . ': ' . substr((string)$errDetail, 0, 500));
-		return Helper::response(array('code' => 1007, 'msg' => '邮件发送失败，请稍后再试'));
+		return Helper::response($uniformOk);
 	}
 
 	private function isValidWebUrl($url)
