@@ -17,14 +17,10 @@ class LogoutController extends MemberBasicController
 
     public function indexAction()
     {
-        if (!$this->login OR !$this->userid) {
-            $this->redirect("/member/login/");
-            return FALSE;
-        }
-        $referer_url = $this->get('referer_url', false);
         $this->unsetSession('uinfo');
-        $referer_url = $referer_url ? $referer_url : '/member/login/';
-        $referer_url = str_replace('//', '/', $referer_url);
-        $this->redirect($referer_url);
+        $referer_url = $this->get('referer_url', false);
+        $target = safeLocalUrl($referer_url, '/member/login/');
+        $this->redirect($target);
+        return FALSE;
     }
 }

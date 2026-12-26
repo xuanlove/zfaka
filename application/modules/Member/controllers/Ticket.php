@@ -19,7 +19,7 @@ class TicketController extends MemberBasicController
 	//工单列表
     public function indexAction()
     {
-        if ($this->login==FALSE AND !$this->userid) {
+        if ($this->login == FALSE || !$this->userid) {
             $this->redirect("/member/login");
             return FALSE;
         }
@@ -31,46 +31,41 @@ class TicketController extends MemberBasicController
 	//工单列表ajax
 	public function ajaxAction()
 	{
-        if ($this->login==FALSE AND !$this->userid) {
+        if ($this->login == FALSE || !$this->userid) {
             $data = array('code' => 1000, 'msg' => '请登录');
-			Helper::response($data);
+			return Helper::response($data);
         }
 		
+		$where = array('userid' => (int)$this->userid);
+		$pageRaw = $this->get('page', false);
+		$limitRaw = $this->get('limit', false);
+		$page = is_scalar($pageRaw) ? (int)$pageRaw : 1;
+		$limit = is_scalar($limitRaw) ? (int)$limitRaw : 10;
+		if ($page < 1) {
+			$page = 1;
+		}
+		if ($limit < 1) {
+			$limit = 10;
+		} elseif ($limit > 100) {
+			$limit = 100;
+		}
 		
-		$where = array('userid'=>$this->userid);
-		
-		$page = $this->get('page');
-		$page = is_numeric($page) ? $page : 1;
-		
-		$limit = $this->get('limit');
-		$limit = is_numeric($limit) ? $limit : 10;
-		
-		$total=$this->m_ticket->Where($where)->Total();
-		
+		$total = (int)$this->m_ticket->Where($where)->Total();
+		$items = array();
         if ($total > 0) {
-            if ($page > 0 && $page < (ceil($total / $limit) + 1)) {
-                $pagenum = ($page - 1) * $limit;
-            } else {
-                $pagenum = 0;
-            }
-			
-            $limits = "{$pagenum},{$limit}";
-			$items=$this->m_ticket->Where($where)->Limit($limits)->Order(array('id'=>'DESC'))->Select();
-			
-            if (empty($items)) {
-                $data = array('code'=>0,'count'=>0,'data'=>array(),'msg'=>'无数据');
-            } else {
-                $data = array('code'=>0,'count'=>$total,'data'=>$items,'msg'=>'有数据');
-            }
-        } else {
-            $data = array('code'=>0,'count'=>0,'data'=>array(),'msg'=>'无数据');
+			$offset = ($page - 1) * $limit;
+			$rows = $this->m_ticket->Where($where)->Order(array('id' => 'DESC'))->Limit($offset, $limit)->Select();
+			if (is_array($rows)) {
+				$items = $rows;
+			}
         }
-		Helper::response($data);
+		$data = array('code' => 0, 'count' => $total, 'data' => $items, 'msg' => empty($items) ? '无数据' : '有数据');
+		return Helper::response($data);
 	}
 	
     public function addAction()
     {
-        if ($this->login==FALSE AND !$this->userid) {
+        if ($this->login == FALSE || !$this->userid) {
             $this->redirect("/member/login");
             return FALSE;
         }
@@ -81,48 +76,102 @@ class TicketController extends MemberBasicController
 	
 	public function addajaxAction()
 	{
-        if ($this->login==FALSE AND !$this->userid) {
+        if ($this->login == FALSE || !$this->userid) {
             $data = array('code' => 1000, 'msg' => '请登录');
-			Helper::response($data);
+			return Helper::response($data);
         }
 		
-		$priority = $this->getPost('priority',false);
-		$subject = $this->getPost('subject',false);
-		$typeid = $this->getPost('typeid',false);
-		$content = $this->getPost('content',false);
+		$priorityRaw = $this->getPost('priority', false);
+		$subject = $this->getPost('subject', false);
+		$typeidRaw = $this->getPost('typeid', false);
+		$content = $this->getPost('content', false);
 		$csrf_token = $this->getPost('csrf_token', false);
-		
-		if(is_numeric($priority) AND $subject AND is_numeric($typeid) AND $content AND $csrf_token){
-			if ($this->VerifyCsrfToken($csrf_token)) {
-				$m = array('userid'=>$this->userid,'typeid'=>$typeid,'priority'=>$priority,'subject'=>$subject,'content'=>$content,'status'=>0,'addtime'=>time());
-				$tid=$this->m_ticket->Insert($m);
-				$data = array('code' => 1, 'msg' => 'success','data'=>array('tid'=>$tid));
-			} else {
-                $data = array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!');
-            }
-		}else{
-			$data = array('code' => 1000, 'msg' => '丢失参数');
+
+		if (!is_string($csrf_token) || $csrf_token === '' || !$this->VerifyCsrfToken($csrf_token)) {
+			return Helper::response(array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!'));
 		}
-		Helper::response($data);
+		if (!is_scalar($priorityRaw) || !is_scalar($typeidRaw) || !is_string($subject) || !is_string($content)) {
+			return Helper::response(array('code' => 1000, 'msg' => '丢失参数'));
+		}
+
+		$subject = trim($this->normalizeUtf8($subject));
+		$content = trim($this->normalizeUtf8($content));
+		if ($subject === '' || mb_strlen($subject, 'UTF-8') > 100) {
+			return Helper::response(array('code' => 1002, 'msg' => '主题不能为空且不能超过100字'));
+		}
+		if ($content === '' || mb_strlen($content, 'UTF-8') > 5000) {
+			return Helper::response(array('code' => 1003, 'msg' => '问题描述不能为空且不能超过5000字'));
+		}
+
+		$priorityStr = (string)$priorityRaw;
+		$typeidStr = (string)$typeidRaw;
+		if (!ctype_digit($priorityStr) || !ctype_digit($typeidStr)) {
+			return Helper::response(array('code' => 1004, 'msg' => '优先级或问题类型不合法'));
+		}
+		$priority = (int)$priorityStr;
+		$typeid = (int)$typeidStr;
+		if (!in_array($priority, array(0, 1), true) || !in_array($typeid, array(0, 1, 2, 3, 4), true)) {
+			return Helper::response(array('code' => 1004, 'msg' => '优先级或问题类型不合法'));
+		}
+
+		if ($this->isRateLimited('member_ticket_add', 5, 60)) {
+			return Helper::response(array('code' => 1005, 'msg' => '提交过于频繁，请1分钟后再试'));
+		}
+		$this->hitRateLimit('member_ticket_add', 60);
+
+		$m = array(
+			'userid' => (int)$this->userid,
+			'typeid' => $typeid,
+			'priority' => $priority,
+			'subject' => $subject,
+			'content' => $content,
+			'status' => 0,
+			'addtime' => time(),
+		);
+		$tid = $this->m_ticket->Insert($m);
+		if ($tid === false || (int)$tid <= 0) {
+			return Helper::response(array('code' => 1006, 'msg' => '提交失败，请稍后再试'));
+		}
+		return Helper::response(array('code' => 1, 'msg' => '提交成功', 'data' => array('tid' => (int)$tid)));
 	}
 	
 	public function detailAction()
 	{
-        if ($this->login==FALSE AND !$this->userid) {
+        if ($this->login == FALSE || !$this->userid) {
             $this->redirect("/member/login");
             return FALSE;
         }
-		$id=$this->get('id');
-		if(is_numeric($id) AND $id>0){
-			$where = array('userid'=>$this->userid);
-			$items=$this->m_ticket->Where($where)->SelectByID('',$id);
-			$data = array();
-			$data['items'] = $items;
-			$data['title'] = "查看工单";
-			$this->getView()->assign($data);
-		}else{
-            $this->redirect("/member/ticket/");
-            return FALSE;
+		$id = $this->get('id', false);
+		$idInt = is_scalar($id) ? (int)$id : 0;
+		if ($idInt > 0) {
+			$where = array('id' => $idInt, 'userid' => (int)$this->userid);
+			$items = $this->m_ticket->Where($where)->SelectOne();
+			if (is_array($items) && !empty($items)) {
+				$data = array();
+				$data['items'] = $items;
+				$data['title'] = "查看工单";
+				$this->getView()->assign($data);
+				return;
+			}
 		}
+        $this->redirect("/member/ticket/");
+        return FALSE;
+	}
+
+	private function normalizeUtf8($str)
+	{
+		if (!is_string($str) || $str === '') {
+			return '';
+		}
+		if (function_exists('mb_check_encoding') && !mb_check_encoding($str, 'UTF-8')) {
+			if (function_exists('iconv')) {
+				$converted = @iconv('UTF-8', 'UTF-8//IGNORE', $str);
+				if (is_string($converted)) {
+					return $converted;
+				}
+			}
+			return mb_convert_encoding($str, 'UTF-8', 'UTF-8');
+		}
+		return $str;
 	}
 }

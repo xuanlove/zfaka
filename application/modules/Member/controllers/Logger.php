@@ -30,39 +30,36 @@ class LoggerController extends MemberBasicController
 	//登录日志ajax
 	public function ajaxAction()
 	{
-        if ($this->login==FALSE AND !$this->userid) {
+        if ($this->login==FALSE OR !$this->userid) {
             $data = array('code' => 1000, 'msg' => '请登录');
-			Helper::response($data);
+			return Helper::response($data);
         }
 		
-		$where = array('userid'=>$this->userid);
+		$where = array('userid' => (int)$this->userid);
+		$pageRaw = $this->get('page', false);
+		$limitRaw = $this->get('limit', false);
+		$page = is_scalar($pageRaw) ? (int)$pageRaw : 1;
+		$limit = is_scalar($limitRaw) ? (int)$limitRaw : 10;
+		if ($page < 1) {
+			$page = 1;
+		}
+		if ($limit < 1) {
+			$limit = 10;
+		} elseif ($limit > 100) {
+			$limit = 100;
+		}
 		
-		$page = $this->get('page');
-		$page = is_numeric($page) ? $page : 1;
-		
-		$limit = $this->get('limit');
-		$limit = is_numeric($limit) ? $limit : 10;
-		
-		$total=$this->m_user_login_logs->Where($where)->Total();
-		
+		$total = (int)$this->m_user_login_logs->Where($where)->Total();
+		$items = array();
         if ($total > 0) {
-            if ($page > 0 && $page < (ceil($total / $limit) + 1)) {
-                $pagenum = ($page - 1) * $limit;
-            } else {
-                $pagenum = 0;
-            }
-			
-            $limits = "{$pagenum},{$limit}";
-			$items=$this->m_user_login_logs->Where($where)->Limit($limits)->Order(array('id'=>'DESC'))->Select();
-			
-            if (empty($items)) {
-                $data = array('code'=>0,'count'=>0,'data'=>array(),'msg'=>'无数据');
-            } else {
-                $data = array('code'=>0,'count'=>$total,'data'=>$items,'msg'=>'有数据');
-            }
-        } else {
-            $data = array('code'=>0,'count'=>0,'data'=>array(),'msg'=>'无数据');
+			$offset = ($page - 1) * $limit;
+			$rows = $this->m_user_login_logs->Field(array('id', 'ip', 'addtime'))
+				->Where($where)->Order(array('id' => 'DESC'))->Limit($offset, $limit)->Select();
+			if (is_array($rows)) {
+				$items = $rows;
+			}
         }
-		Helper::response($data);
+		$data = array('code' => 0, 'count' => $total, 'data' => $items, 'msg' => empty($items) ? '无数据' : '有数据');
+		return Helper::response($data);
 	}
 }

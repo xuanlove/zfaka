@@ -4,7 +4,13 @@ layui.define(['layer', 'table', 'form'], function(exports){
 	var table = layui.table;
 	var form = layui.form;
 	var pid = $('#pid').val();
-		
+
+	function escapeHtml(str) {
+		return String(str == null ? '' : str).replace(/[&<>"']/g, function(s) {
+			return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s];
+		});
+	}
+
 	table.render({
 		elem: '#table',
 		url: '/'+ADMIN_DIR+'/productspifa/ajax',
@@ -15,11 +21,10 @@ layui.define(['layer', 'table', 'form'], function(exports){
 			{field: 'qty', title: '数量',width:80},
 			{field: 'discount', title: '折扣',width:80},
 			{field: 'tag', title: '备注'},
-			{field: 'opt', title: '操作', width:120, templet: '#opt',align:'center'},
+			{field: 'opt', title: '操作', width:120, templet: '#opt',align:'center'}
 		]]
 	});
-	
-	//修改
+
 	form.on('submit(edit)', function(data){
 		data.field.csrf_token = TOKEN;
 		var i = layer.load(2,{shade: [0.5,'#fff']});
@@ -27,7 +32,7 @@ layui.define(['layer', 'table', 'form'], function(exports){
 			url: '/'+ADMIN_DIR+'/productspifa/editajax',
 			type: 'POST',
 			dataType: 'json',
-			data: data.field,
+			data: data.field
 		})
 		.done(function(res) {
 			if (res.code == '1') {
@@ -36,14 +41,15 @@ layui.define(['layer', 'table', 'form'], function(exports){
 					content: '提交成功',
 					btn: ['确定'],
 					yes: function(index, layero){
+						layer.close(index);
 					    location.reload();
 					},
-					cancel: function(){ 
+					cancel: function(){
 					    location.reload();
 					}
 				});
 			} else {
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 			}
 		})
 		.fail(function() {
@@ -53,7 +59,7 @@ layui.define(['layer', 'table', 'form'], function(exports){
 			layer.close(i);
 		});
 
-		return false; //阻止表单跳转。如果需要表单跳转，去掉这段即可。
+		return false;
 	});
 	exports('adminproductspifa',null)
 });

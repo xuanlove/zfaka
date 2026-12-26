@@ -21,7 +21,7 @@
 									<option value="0" >筛选商品</option>
                                     <?php if(!empty($products)):?>
                                     <?php foreach($products AS $p):?>
-                                    <option value="<?php echo $p['id'];?>"><?php echo $p['name'];?></option>
+                                    <option value="<?php echo h($p['id']);?>"><?php echo h($p['name']);?></option>
                                     <?php endforeach;?>
                                     <?php endif;?>
 								</select>
@@ -79,9 +79,9 @@
                     <span class="layui-badge layui-bg-black">处理失败</span> {{# } }}
                 </script>
                 <script type="text/html" id="opt">
-					<a class="layui-btn layui-btn-warm layui-btn-xs" href="/<?php echo ADMIN_DIR;?>/order/view/?id={{d.id}}">查看</a> 
+					<a class="layui-btn layui-btn-warm layui-btn-xs" href="/<?php echo h(ADMIN_DIR);?>/order/view/?id={{d.id}}">查看</a> 
                     {{# if(d.status =='0' || d.status =='2'){ }}
-					<a data-href="/<?php echo ADMIN_DIR;?>/order/delete/?id={{d.id}}" class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>
+					<a data-href="/<?php echo h(ADMIN_DIR);?>/order/delete/?id={{d.id}}" class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>
 					{{# } }}
                 </script>
             </div>

@@ -10,20 +10,23 @@ class LastController extends BasicController
 {
 
 	public function init()
-    {
-        parent::init();
-    }
+	{
+		parent::init();
+	}
 
-    public function indexAction()
-    {
-		if(file_exists(INSTALL_LOCK)){
+	public function indexAction()
+	{
+		if (file_exists(INSTALL_LOCK) && $this->getSession('install_completed_once')) {
+			$adminDir = $this->getSession('AdminDir');
+			$this->unsetSession('install_completed_once');
+			$this->unsetSession('AdminDir');
 			$data = array();
-			$data['admindir'] = $this->getSession('AdminDir');
+			$data['admindir'] = (is_string($adminDir) && $adminDir !== '') ? $adminDir : (defined('ADMIN_DIR') ? ADMIN_DIR : '');
 			$this->getView()->assign($data);
-		}else{
-			$this->redirect("/install/");
-			return FALSE;
+			return;
 		}
-    }
+		$this->redirect('/product/');
+		return FALSE;
+	}
 
 }

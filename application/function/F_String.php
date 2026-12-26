@@ -28,9 +28,11 @@ if ( ! function_exists('getRandom')){
                 $string = '1234567890abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
             break;
         }
+        $length = (int)$length;
         $output = '';
+        $max = strlen($string) - 1;
         for ($i = 0; $i < $length; $i++) {
-            $pos = mt_rand(0, strlen($string) - 1);
+            $pos = random_int(0, $max);
             $output .= $string[$pos];
         }
         return $output;
@@ -38,6 +40,9 @@ if ( ! function_exists('getRandom')){
 }
 if ( ! function_exists('getRawText')){
     function getRawText($str='',$clearblank = true){
+        if (!is_string($str)) {
+            $str = is_scalar($str) ? (string)$str : '';
+        }
         $str = strip_tags(trim($str));
 		if($clearblank){
 			$search = array(" ","　","\n","\r","\t");

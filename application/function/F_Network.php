@@ -9,32 +9,52 @@
 	 */
 if ( ! function_exists('getClientIP')){
 	function getClientIP(){
-		if(isset($_SERVER['HTTP_ALI_CDN_REAL_IP']) AND $_SERVER['HTTP_ALI_CDN_REAL_IP']){
-			$ip = $_SERVER["HTTP_ALI_CDN_REAL_IP"]; 
-		}elseif ($HTTP_SERVER_VARS["HTTP_X_FORWARDED_FOR"]) { 
-			$ip = $HTTP_SERVER_VARS["HTTP_X_FORWARDED_FOR"]; 
-		}elseif ($HTTP_SERVER_VARS["HTTP_CLIENT_IP"]) { 
-			$ip = $HTTP_SERVER_VARS["HTTP_CLIENT_IP"]; 
-		}elseif ($HTTP_SERVER_VARS["REMOTE_ADDR"]) { 
-			$ip = $HTTP_SERVER_VARS["REMOTE_ADDR"]; 
-		}elseif (getenv("HTTP_X_FORWARDED_FOR")) { 
-			$ip = getenv("HTTP_X_FORWARDED_FOR"); 
-		}elseif (getenv("HTTP_CLIENT_IP")) { 
-			$ip = getenv("HTTP_CLIENT_IP"); 
-		}elseif (getenv("REMOTE_ADDR")){ 
-			$ip = getenv("REMOTE_ADDR"); 
-		}else { 
-			$ip = "Unknown"; 
+		$remoteAddr = isset($_SERVER['REMOTE_ADDR']) ? trim((string)$_SERVER['REMOTE_ADDR']) : '';
+		if (!filter_var($remoteAddr, FILTER_VALIDATE_IP)) {
+			$remoteAddr = '0.0.0.0';
 		}
-		//只取第一个
-		$ip=explode(',',$ip)[0];
-		
-		if(filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_IPV6)) {
-		    return $ip;
-		}else {
-		    return "invalid ip";
+
+		$trustedProxies = array();
+		try {
+			if (class_exists('Yaf\\Application') && \Yaf\Application::app()) {
+				$cfg = \Yaf\Application::app()->getConfig();
+				$tp = '';
+				if (is_array($cfg) && isset($cfg['trusted_proxies'])) {
+					$tp = $cfg['trusted_proxies'];
+				} elseif ($cfg instanceof \ArrayAccess && isset($cfg['trusted_proxies'])) {
+					$tp = $cfg['trusted_proxies'];
+				} elseif (is_object($cfg) && isset($cfg->trusted_proxies)) {
+					$tp = $cfg->trusted_proxies;
+				}
+				if (is_string($tp) && $tp !== '') {
+					foreach (explode(',', $tp) as $part) {
+						$part = trim($part);
+						if ($part !== '') $trustedProxies[] = $part;
+					}
+				}
+			}
+		} catch (\Exception $e) {
+			$trustedProxies = array();
 		}
-		#return $ip;
+
+		if (in_array($remoteAddr, $trustedProxies, true)) {
+			$xff = isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? (string)$_SERVER['HTTP_X_FORWARDED_FOR'] : '';
+			if ($xff !== '') {
+				foreach (explode(',', $xff) as $candidate) {
+					$candidate = trim($candidate);
+					if (filter_var($candidate, FILTER_VALIDATE_IP)) {
+						return $candidate;
+					}
+				}
+			}
+			if (isset($_SERVER['HTTP_ALI_CDN_REAL_IP'])) {
+				$cdnIp = trim((string)$_SERVER['HTTP_ALI_CDN_REAL_IP']);
+				if (filter_var($cdnIp, FILTER_VALIDATE_IP)) {
+					return $cdnIp;
+				}
+			}
+		}
+		return $remoteAddr;
 	}
 }
 
@@ -258,39 +278,29 @@ if ( ! function_exists('getIpInfo')){
 //地址处理
 if (!function_exists('siteUrl')){
     function siteUrl($domain,$path='',$str='',$http=FALSE){
-		//1.处理HTTP HTTPS问题
-		if($http){
-			$http='http://';
-		}else{
-			if(isHttps()){
-				$http='https://';
-			}else{
-				$http='http://';
-			}			
+		$domain = is_string($domain) ? trim($domain) : '';
+		$scheme = '';
+		if (preg_match('#^(https?)://#i', $domain, $m)) {
+			$scheme = strtolower($m[1]) . '://';
+			$domain = substr($domain, strlen($m[0]));
+		} else {
+			$scheme = $http ? 'http://' : (isHttps() ? 'https://' : 'http://');
 		}
+		$domain = rtrim($domain, '/');
+		$domain = preg_replace('/[^a-zA-Z0-9.\-:]/', '', $domain);
 
-		if($domain==''){
-			$domain =$_SERVER['HTTP_HOST'];
-		}	
-		//2.判断是否只是处理域名URL并组装
-		if($path=='' AND $str==''){
-			$domain = str_replace("http://","",$domain);
-			$domain = str_replace("https://","",$domain);
-			$url=$domain;		
-		}elseif($str==''){
-			$domain = getDomainByUrl($domain);
-			$url=$domain.'/'.$path;
-		}elseif($path==''){
-			$domain = getDomainByUrl($domain);
-			$url=$domain.'/?'.$str;
-		}else{
-			$domain = getDomainByUrl($domain);
-			$url=$domain.'/'.$path.'/?'.$str;
+		if ($path === '' && $str === '') {
+			return $scheme . $domain;
 		}
-		//4.去 // ??
-		$url = str_replace("//","/",$url);
-		$url = str_replace("??","?",$url);
-		$url = $http.$url;
+		$path = ltrim((string)$path, '/');
+		$url = $scheme . $domain;
+		if ($path !== '') {
+			$url .= '/' . $path;
+		}
+		$str = ltrim((string)$str, '?');
+		if ($str !== '') {
+			$url .= '/?' . $str;
+		}
 		return $url;
     }
 }

@@ -4,6 +4,12 @@ layui.define(['layer', 'table','form'], function(exports){
 	var table = layui.table;
 	var form = layui.form;
 
+	function escapeHtml(str) {
+		return String(str == null ? '' : str).replace(/[&<>"']/g, function(s) {
+			return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s];
+		});
+	}
+
 	table.render({
 		elem: '#setting',
 		url: '/'+ADMIN_DIR+'/setting/ajax',
@@ -18,16 +24,14 @@ layui.define(['layer', 'table','form'], function(exports){
 		]]
 	});
 
-	//修改
 	form.on('submit(edit)', function(data){
-
 		data.field.csrf_token = TOKEN;
 		var i = layer.load(2,{shade: [0.5,'#fff']});
 		$.ajax({
 			url: '/'+ADMIN_DIR+'/setting/editajax',
 			type: 'POST',
 			dataType: 'json',
-			data: data.field,
+			data: data.field
 		})
 		.done(function(res) {
 			if (res.code == '1') {
@@ -36,14 +40,15 @@ layui.define(['layer', 'table','form'], function(exports){
 					content: '修改成功',
 					btn: ['确定'],
 					yes: function(index, layero){
+						layer.close(index);
 					    location.reload();
 					},
-					cancel: function(){ 
+					cancel: function(){
 					    location.reload();
 					}
 				});
 			} else {
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 			}
 		})
 		.fail(function() {
@@ -53,18 +58,18 @@ layui.define(['layer', 'table','form'], function(exports){
 			layer.close(i);
 		});
 
-		return false; //阻止表单跳转。如果需要表单跳转，去掉这段即可。
+		return false;
 	});
-	
+
     form.on('submit(repair)', function(data){
 		data.field.csrf_token = TOKEN;
 		data.field.method = 'repair';
 		var i = layer.load(2,{shade: [0.5,'#fff']});
 			$.ajax({
-				url: '/'+ADMIN_DIR+'/setting/repairajax/',
+				url: '/'+ADMIN_DIR+'/setting/repairajax',
 				type: 'POST',
 				dataType: 'json',
-				data: data.field,
+				data: data.field
 			})
 			.done(function(res) {
 				if (res.code == '1') {
@@ -72,20 +77,21 @@ layui.define(['layer', 'table','form'], function(exports){
 						type: 1
 						,title: '修复数据'
 						,offset: 'auto'
-						,id: 'layerPayone' //防止重复弹出
-						,content: '<div style="padding: 20px 100px;">'+res.msg+'</div>'
+						,id: 'layerPayone'
+						,content: '<div style="padding: 20px 100px;">'+escapeHtml(res.msg)+'</div>'
 						,btn: '关闭'
-						,btnAlign: 'c' //按钮居中
-						,shade: 0.8 //不显示遮罩
-						,yes: function(){
+						,btnAlign: 'c'
+						,shade: 0.8
+						,yes: function(index){
+							layer.close(index);
 							location.reload();
 						}
-						,cancel: function(){ 
+						,cancel: function(){
 							location.reload();
-						} 
+						}
 					});
 				} else {
-					layer.msg(res.msg,{icon:2,time:5000});
+					layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 				}
 			})
 			.fail(function() {
@@ -95,7 +101,7 @@ layui.define(['layer', 'table','form'], function(exports){
 				layer.close(i);
 			});
 
-			return false; //阻止表单跳转。如果需要表单跳转，去掉这段即可。
+			return false;
     });
 	exports('adminsetting',null)
 });

@@ -1,4 +1,4 @@
-<?php include '../templates/hyacinth/common/header.html';?>
+<?php include __DIR__ . '/../common/header.html'; ?>
 <div class="layui-container fly-marginTop">
     <div class="layui-card layui-form-pane">
 		<div class="layui-card-header layui-hide-xs">查询订单</div>
@@ -62,95 +62,84 @@
 <!-- orderid tpl-->
 <!--引入公共底文件-->
 <script src="/res/js/clipboard.min.js"></script>
-<?php include '../templates/hyacinth/common/footer.html';?>
+<?php include __DIR__ . '/../common/footer.html'; ?>
 <script id="query_ajax_mobile" type="text/html">
-{{#  layui.each(d.data, function(index, item){ }}
-	{{# if(index ==0){ }}
-	<div class="layui-hide-lg layui-hide-md layui-hide-sm">
-		<div class="layui-card-header">
-		订单信息-{{ converStatus(item.status)}}
-		{{#  if(item.status == '0'){ }}
-			<button class="layui-btn layui-btn-disabled layui-btn-xs" >未支付订单</button>
-		{{# }else if(item.status =="2"){ }}
-			<button class="layui-btn layui-btn-xs layui-btn-warm view_kami" id="buy" data-orderid="{{ item.orderid}}">提取卡密</button>
-		{{#  } }} 
+{{# if(d.data && d.data.length > 0){ }}
+	{{# layui.each(d.data, function(index, item){ }}
+		{{# if(index == 0){ }}
+		<div class="layui-card layui-hide-lg layui-hide-md layui-hide-sm">
+			<div class="layui-card-header">
+			订单信息-{{# if(item.status == 0 || item.status == '0'){ }}
+					<span class="layui-badge layui-bg-gray">待付款</span>
+				{{# }else if(item.status == 1 || item.status == '1'){ }}
+					<span class="layui-badge layui-bg-blue">待处理</span>
+				{{# }else if(item.status == 2 || item.status == '2'){ }}
+					<span class="layui-badge layui-bg-green">已完成</span>
+				{{# }else{ }}
+					<span class="layui-badge layui-bg-black">处理失败</span>
+				{{# } }}
+			{{# if(item.status == 0 || item.status == '0'){ }}
+				<button class="layui-btn layui-btn-disabled layui-btn-xs">未支付订单</button>
+			{{# }else if(item.status == 2 || item.status == '2'){ }}
+				<button class="layui-btn layui-btn-xs layui-btn-warm view_kami" data-orderid="{{= item.orderid}}">提取卡密</button>
+			{{# } }}
+			</div>
+			<div class="layui-card-body">
+				<div class="layui-form-item">
+					<label class="layui-form-label">订单</label>
+					<div class="layui-input-block">
+						<input type="text" value="{{= item.orderid}}" readonly disabled class="layui-input">
+					</div>
+				</div>
+				<div class="layui-form-item">
+					<label class="layui-form-label">商品</label>
+					<div class="layui-input-block">
+						<input type="text" value="{{= item.productname}}" readonly disabled class="layui-input">
+					</div>
+				</div>
+				<div class="layui-form-item">
+					<label class="layui-form-label">数量</label>
+					<div class="layui-input-block">
+						<input type="text" value="{{= item.number}}" readonly disabled class="layui-input">
+					</div>
+				</div>
+				<div class="layui-form-item">
+					<label class="layui-form-label">金额</label>
+					<div class="layui-input-block">
+						<input type="text" value="{{= item.money}}" readonly disabled class="layui-input">
+					</div>
+				</div>
+				<div class="layui-form-item">
+					<label class="layui-form-label">时间</label>
+					<div class="layui-input-block">
+						<input type="text" value="{{= createTime(item.addtime)}}" readonly disabled class="layui-input">
+					</div>
+				</div>
+			</div>
 		</div>
-		<div id="prodcut_num">
-			<div class="layui-form-item">
-				<label class="layui-form-label">订单</label>
-				<div class="layui-input-block">
-					<input type="text" value="{{ item.orderid}}" readonly disabled class="layui-input">
-				</div>
-			</div>
-			<div class="layui-form-item">
-				<label class="layui-form-label">商品</label>
-				<div class="layui-input-block">
-					<input type="text" value="{{ item.productname}}" readonly disabled class="layui-input">
-				</div>
-			</div>
-			<div class="layui-form-item">
-				<label class="layui-form-label">数量</label>
-				<div class="layui-input-block">
-					<input type="text" value="{{ item.number}}" readonly disabled class="layui-input">
-				</div>
-			</div>
-			<div class="layui-form-item">
-				<label class="layui-form-label">金额</label>
-				<div class="layui-input-block">
-					<input type="text" value="{{ item.money}}" readonly disabled class="layui-input">
-				</div>
-			</div>
-			<div class="layui-form-item">
-				<label class="layui-form-label">时间</label>
-				<div class="layui-input-block">
-					<input type="text" value="{{ createTime(item.addtime)}}" readonly disabled class="layui-input" >
-				</div>
-			</div>
-		</div>
-	</div>
-	{{#  } }} 
-{{#  }); }}
-	{{#  if(d.data.length === 0){ }}
-		<blockquote class="layui-elem-quote">无数据....</blockquote>
-	{{#  } }} 
+		{{# } }}
+	{{# }); }}
+{{# }else{ }}
+	<blockquote class="layui-elem-quote">无数据....</blockquote>
+{{# } }}
 </script>
 <script>
-layui.use('productquery');
-	function converStatus(status){
-		var str = "";
-		var s = status;
-		switch(s)
-		{
-			case '0':
-				str = '<span class="layui-badge layui-bg-gray">待付款</span>';
-				break;
-			case '1':
-				str = '<span class="layui-badge layui-bg-blue">待处理</span>';
-				break;
-			case '2':
-				str = '<span class="layui-badge layui-bg-green">已完成</span>';
-				break;
-			default:
-				str = '<span class="layui-badge layui-bg-black">处理失败</span>';
-				break;
-		}
-		return str;
-	}
-    function createTime(v) {
-       var date = new Date();
-       date.setTime(parseInt(v) * 1000);
+	function createTime(v) {
+		var date = new Date();
+		date.setTime(parseInt(v, 10) * 1000);
 		var y = date.getFullYear();
 		var m = date.getMonth() + 1;
 		m = m < 10 ? '0' + m : m;
 		var d = date.getDate();
-		d = d < 10 ? ("0" + d) : d;
+		d = d < 10 ? ('0' + d) : d;
 		var h = date.getHours();
-		h = h < 10 ? ("0" + h) : h;
+		h = h < 10 ? ('0' + h) : h;
 		var M = date.getMinutes();
-		M = M < 10 ? ("0" + M) : M;
+		M = M < 10 ? ('0' + M) : M;
 		var s = date.getSeconds();
-		s = s < 10 ? ("0" + s) : s;
-		var str = y + "-" + m + "-" + d + " " + h + ":" + M + ":" + s;
-		return str;
+		s = s < 10 ? ('0' + s) : s;
+		return y + '-' + m + '-' + d + ' ' + h + ':' + M + ':' + s;
 	}
+	window.createTime = createTime;
+layui.use('productquery');
 </script>

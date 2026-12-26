@@ -1,10 +1,7 @@
 <?php
 /*
- * 功能：会员中心－个人中心
- * Author:资料空白
- * Date:20180509
+ * 功能：商品订单控制器
  */
-
 class OrderController extends ProductBasicController
 {
 	private $m_products;
@@ -12,7 +9,7 @@ class OrderController extends ProductBasicController
 	private $m_user;
 	private $m_payment;
 	private $m_products_pifa;
-	
+
     public function init()
     {
         parent::init();
@@ -23,366 +20,399 @@ class OrderController extends ProductBasicController
 		$this->m_products_pifa = $this->load('products_pifa');
     }
 
-    public function buyAction()
-    {
-		//下订单
-		$pid = ceil($this->getPost('pid'));
-		$number = ceil($this->getPost('number'));
-		$chapwd = $this->getPost('chapwd');
-		$addons = $this->getPost('addons');
+	public function buyAction()
+	{
+		$pidRaw = $this->getPost('pid');
+		$numberRaw = $this->getPost('number');
 		$csrf_token = $this->getPost('csrf_token', false);
-		
-		if(is_numeric($pid) AND $pid>0 AND is_numeric($number) AND $number>0 AND $csrf_token){
-			if ($this->VerifyCsrfToken($csrf_token)) {
-				
-				if(isset($this->config['querycontactswitch']) AND $this->config['querycontactswitch']>0){
-					if($chapwd AND strlen($chapwd)>0){
-						$chapwd_string = new \Safe\MyString($chapwd);
-						$chapwd = $chapwd_string->trimall()->qufuhao2()->getValue();	
-					}else{
-						$data = array('code' => 1006, 'msg' => '丢失参数');
-						Helper::response($data);
-					}
-				}
-				
-				if(isset($this->config['orderinputtype']) AND $this->config['orderinputtype']=='2'){
-					if($this->login AND $this->userid){
-						$email = $this->uinfo['email'];
-						$qq = '';
-					}else{
-						$qq = $this->getPost('qq');
-						if($qq){
-							if(is_numeric($qq)){
-								$email = $qq.'@qq.com';
-							}else{
-								$data = array('code' => 1006, 'msg' => 'QQ格式不正确');
-								Helper::response($data);	
-							}
-						}else{
-							$data = array('code' => 1006, 'msg' => '丢失参数');
-							Helper::response($data);
-						}
-					}
-				}else{
-					$email = $this->getPost('email',false);
-					if($email){
-						$email = strtolower($email);
-						if(isEmail($email)){
-							$qq = '';
-						}else{
-							$data = array('code' => 1006, 'msg' => '邮箱格式不正确');
-							Helper::response($data);
-						}
-					}else{
-						$data = array('code' => 1006, 'msg' => '丢失参数');
-						Helper::response($data);
-					}
-				}
-				
-				
-				$product = $this->m_products->Where(array('id'=>$pid,'active'=>1,'isdelete'=>0))->SelectOne();
-				if(!empty($product)){
-					$myip = getClientIP();
-					
-					//库存控制
-					if($product['stockcontrol']==1 AND $product['qty']<1){
-						$data = array('code' => 1003, 'msg' => '库存不足');
-						Helper::response($data);
-					}
-					if($product['stockcontrol']==1 AND $number>$product['qty']){
-						$data = array('code' => 1004, 'msg' => '库存不足');
-						Helper::response($data);
-					}
-					if(isset($this->config['limitorderqty']) AND $this->config['limitorderqty']<$number){
-						$data = array('code' => 1005, 'msg' => '下单数量超限');
-						Helper::response($data);
-					}
-					
-					
-					$starttime = strtotime(date("Y-m-d"));
-					$endtime = strtotime(date("Y-m-d 23:59:59"));
-					//进行同一ip，下单未付款的处理判断
-					if(isset($this->config['limitiporder']) AND $this->config['limitiporder']>0){
-						$total = $this->m_order->Where(array('ip'=>$myip,'status'=>0,'isdelete'=>0))->Where("addtime>={$starttime} and addtime<={$endtime}")->Total();
-						if($total>$this->config['limitiporder']){
-							$data = array('code' => 1005, 'msg' => '处理失败,您有太多未付款订单了');
-							Helper::response($data);
-						}
-					}
 
-					//进行同一email，下单未付款的处理判断
-					if(isset($this->config['limitemailorder']) AND $this->config['limitemailorder']>0){
-						$total = $this->m_order->Where(array('email'=>$email,'status'=>0,'isdelete'=>0))->Where("addtime>={$starttime} and addtime<={$endtime}")->Total();
-						if($total>$this->config['limitemailorder']){
-							$data = array('code' => 1006, 'msg' => '处理失败,您有太多未付款订单了');
-							Helper::response($data);
-						}
-					}
-					
-					//对附加输入进行判断
-					if($product['addons']){
-						$p_addons = explode(',',$product['addons']);
-						if(count($p_addons)>count($addons)){
-							$data = array('code' => 1006, 'msg' => '自定义内容不能为空!');
-							Helper::response($data);
-						}
-						$o_addons = '';
-						foreach($addons AS $k=>$addon){
-							$o_addons .= $p_addons[$k].":".$addon.";";
-						}
-					}else{
-						$o_addons = '';
-					}
-					
-					
-					//记录用户uid
-					if($this->login AND $this->userid){
-						$userid = $this->userid;
-					}else{
-						$uinfo = $this->m_user->Where(array('email'=>$email))->SelectOne();
-						if(!empty($uinfo)){
-							$userid = $uinfo['id'];
-						}else{
-							$userid = 0;
-						}
-					}
-					
-					//生成orderid
-					$prefix = isset($this->config['orderprefix'])?$this->config['orderprefix']:'zlkb';
-					$orderid = $prefix. date('Y') . date('m') . date('d') . date('H') . date('i') . date('s') . mt_rand(10000, 99999);
-					
-					//先拿折扣再算订单价格
-					$money = $product['price']*$number;
-					if($this->config['discountswitch']){
-						$pifa = $this->m_products_pifa->getPifa($pid);
-						if(!empty($pifa)){
-							foreach($pifa AS $pf){
-								if($number>=$pf['qty']){
-									$money = $money*$pf['discount'];
-									break;
-								}
-							}
-						}
-					}
-					
-					//开始下单，入库
-					$m=array(
-						'orderid'=>$orderid,
-						'userid'=>$userid,
-						'email'=>$email,
-						'qq'=>$qq,
-						'pid'=>$pid,
-						'productname'=>$product['name'],
-						'price'=>$product['price'],
-						'number'=>$number,
-						'money'=>$money,
-						'chapwd'=>$chapwd,
-						'ip'=>$myip,
-						'status'=>0,
-						'addons'=>$o_addons,
-						'addtime'=>time(),
-					);
-					$id = $this->m_order->Insert($m);
-					if($id>0){
-						$oid = base64_encode($orderid);
-						//设置orderidSESSION
-						$this->setSession('order_id',$orderid);
-						$this->setSession('order_email',$email);
-						$data = array('code' => 1, 'msg' => '下单成功','data'=>array('oid'=>$oid));	
-					}else{
-						$data = array('code' => 1003, 'msg' => '订单异常');
-					}
-				}else{
-					$data = array('code' => 1002, 'msg' => '商品不存在');
-				}
-			} else {
-                $data = array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!');
-            }
-		}else{
-			$data = array('code' => 1000, 'msg' => '丢失参数');
+		if (!is_scalar($pidRaw) || !is_numeric($pidRaw) || !is_scalar($numberRaw) || !is_numeric($numberRaw)) {
+			Helper::response(array('code' => 1000, 'msg' => '参数错误'));
 		}
-		Helper::response($data);
-    }
-	
+		$pid = (int)ceil((float)$pidRaw);
+		$number = (int)ceil((float)$numberRaw);
+		if ($pid <= 0 || $number <= 0 || $number > 10000) {
+			Helper::response(array('code' => 1000, 'msg' => '商品或数量参数错误'));
+		}
+		if (!$this->VerifyCsrfToken($csrf_token)) {
+			Helper::response(array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!'));
+		}
+		if ($this->isRateLimited('order_buy', 40, 600)) {
+			Helper::response(array('code' => 1005, 'msg' => '下单过于频繁，请稍后再试'));
+		}
+		$this->hitRateLimit('order_buy', 600);
+
+		$chapwd = self::normalizeChapwd($this->getPost('chapwd', false));
+		if (isset($this->config['querycontactswitch']) && (int)$this->config['querycontactswitch'] > 0) {
+			if ($chapwd === '') {
+				Helper::response(array('code' => 1006, 'msg' => '请填写有效的查询密码'));
+			}
+		}
+
+		if ($this->login && $this->userid && !empty($this->uinfo['email'])) {
+			$email = strtolower($this->uinfo['email']);
+			$qq = '';
+		} elseif (isset($this->config['orderinputtype']) && (string)$this->config['orderinputtype'] === '2') {
+			$qqRaw = $this->getPost('qq', false);
+			if (!is_scalar($qqRaw) || !preg_match('/^\d{4,12}$/', (string)$qqRaw)) {
+				Helper::response(array('code' => 1006, 'msg' => 'QQ格式不正确'));
+			}
+			$qq = (string)$qqRaw;
+			$email = $qq . '@qq.com';
+		} else {
+			$emailRaw = $this->getPost('email', false);
+			$email = is_string($emailRaw) ? strtolower(trim($emailRaw)) : '';
+			if (!isEmail($email)) {
+				Helper::response(array('code' => 1006, 'msg' => '邮箱格式不正确'));
+			}
+			$qq = '';
+		}
+
+		$product = $this->m_products->Where(array('id' => $pid, 'active' => 1, 'isdelete' => 0))->SelectOne();
+		if (!is_array($product) || empty($product)) {
+			Helper::response(array('code' => 1002, 'msg' => '商品不存在或已下架'));
+		}
+		$category = $this->load('products_type')->Where(array('id' => (int)$product['typeid'], 'active' => 1, 'isdelete' => 0))->SelectOne();
+		if (!is_array($category) || empty($category)) {
+			Helper::response(array('code' => 1002, 'msg' => '商品所属分类未开放'));
+		}
+
+		if (strlen((string)$category['password']) > 0) {
+			if (!$this->hasPasswordAccess('group', (int)$category['id'], $category['password'])) {
+				$gp = $this->getPost('grouppassword', false);
+				if (!is_string($gp) || $gp === '') {
+					$gp = $this->getPost('category_password', false);
+				}
+				if (!is_string($gp) || $gp === '' || !$this->verifyPasswordWithLimit('group', (int)$category['id'], $gp, (string)$category['password'])) {
+					Helper::response(array('code' => 1002, 'msg' => '需要验证分类访问密码'));
+				}
+			}
+		}
+
+		if (strlen((string)$product['password']) > 0) {
+			if (!$this->hasPasswordAccess('product', $pid, $product['password'])) {
+				$pp = $this->getPost('productpassword', false);
+				if (!is_string($pp) || $pp === '') {
+					$pp = $this->getPost('password', false);
+				}
+				if (!is_string($pp) || $pp === '' || !$this->verifyPasswordWithLimit('product', $pid, $pp, (string)$product['password'])) {
+					Helper::response(array('code' => 1002, 'msg' => '需要验证商品访问密码'));
+				}
+			}
+		}
+
+		if ((int)$product['stockcontrol'] === 1) {
+			if ((int)$product['qty'] < 1 || $number > (int)$product['qty']) {
+				Helper::response(array('code' => 1004, 'msg' => '库存不足'));
+			}
+		}
+
+		if (isset($this->config['limitorderqty']) && (int)$this->config['limitorderqty'] > 0) {
+			if ($number > (int)$this->config['limitorderqty']) {
+				Helper::response(array('code' => 1005, 'msg' => '下单数量超限'));
+			}
+		}
+
+		$myip = getClientIP();
+		$starttime = strtotime(date('Y-m-d 00:00:00'));
+		$endtime = strtotime(date('Y-m-d 23:59:59'));
+
+		if (isset($this->config['limitiporder']) && (int)$this->config['limitiporder'] > 0) {
+			$total = $this->m_order->Where(array('ip' => $myip, 'status' => 0, 'isdelete' => 0))
+				->Where('addtime >= ? AND addtime <= ?', array($starttime, $endtime))->Total();
+			if ($total >= (int)$this->config['limitiporder']) {
+				Helper::response(array('code' => 1005, 'msg' => '处理失败,您有太多未付款订单了'));
+			}
+		}
+
+		if (isset($this->config['limitemailorder']) && (int)$this->config['limitemailorder'] > 0) {
+			$total = $this->m_order->Where(array('email' => $email, 'status' => 0, 'isdelete' => 0))
+				->Where('addtime >= ? AND addtime <= ?', array($starttime, $endtime))->Total();
+			if ($total >= (int)$this->config['limitemailorder']) {
+				Helper::response(array('code' => 1006, 'msg' => '处理失败,您有太多未付款订单了'));
+			}
+		}
+
+		$p_addons = array();
+		if (!empty($product['addons'])) {
+			foreach (explode(',', (string)$product['addons']) as $label) {
+				$label = trim($label);
+				if ($label !== '') $p_addons[] = $label;
+			}
+		}
+		$o_addons = '';
+		if (!empty($p_addons)) {
+			$addons = $this->getPost('addons', false);
+			if (!is_array($addons) || count($addons) !== count($p_addons)) {
+				Helper::response(array('code' => 1006, 'msg' => '自定义内容填写不完整'));
+			}
+			$parts = array();
+			foreach ($p_addons as $i => $label) {
+				$val = isset($addons[$i]) && is_scalar($addons[$i]) ? trim((string)$addons[$i]) : '';
+				if ($val === '' || strlen($val) > 1000) {
+					Helper::response(array('code' => 1006, 'msg' => '自定义内容不能为空或过长'));
+				}
+				$parts[] = $label . ':' . $val;
+			}
+			$o_addons = implode(';', $parts) . ';';
+		}
+
+		$userid = ($this->login && $this->userid) ? (int)$this->userid : 0;
+
+		$prefix = isset($this->config['orderprefix']) ? preg_replace('/[^A-Za-z0-9]/', '', (string)$this->config['orderprefix']) : 'zlkb';
+		if ($prefix === '') $prefix = 'zlkb';
+
+		$priceCents = (int)round(((float)$product['price']) * 100);
+		$moneyCents = $priceCents * $number;
+		if (isset($this->config['discountswitch']) && $this->config['discountswitch']) {
+			$pifa = $this->m_products_pifa->getPifa($pid);
+			if (is_array($pifa) && !empty($pifa)) {
+				foreach ($pifa as $pf) {
+					if ($number >= (int)$pf['qty']) {
+						$moneyCents = (int)round($moneyCents * (float)$pf['discount']);
+						break;
+					}
+				}
+			}
+		}
+		if ($moneyCents < 1) $moneyCents = 1;
+		$money = number_format($moneyCents / 100, 2, '.', '');
+
+		$id = false;
+		$orderid = '';
+		for ($attempt = 0; $attempt < 3; $attempt++) {
+			$orderid = substr($prefix . date('YmdHis') . strtoupper(bin2hex(random_bytes(5))), 0, 55);
+			$m = array(
+				'orderid' => $orderid,
+				'userid' => $userid,
+				'email' => $email,
+				'qq' => $qq,
+				'pid' => $pid,
+				'productname' => (string)$product['name'],
+				'price' => $product['price'],
+				'number' => $number,
+				'money' => $money,
+				'chapwd' => $chapwd,
+				'ip' => $myip,
+				'status' => 0,
+				'addons' => $o_addons,
+				'addtime' => time(),
+			);
+			$id = $this->m_order->Insert($m);
+			if ($id !== false && (int)$id > 0) {
+				break;
+			}
+			$dup = $this->m_order->Where(array('orderid' => $orderid))->SelectOne();
+			if (!is_array($dup) || empty($dup)) {
+				$id = false;
+				break;
+			}
+		}
+
+		if ($id !== false && (int)$id > 0) {
+			$this->rememberOrderOwner($orderid);
+			$this->setSession('order_email', $email);
+			Helper::response(array('code' => 1, 'msg' => '下单成功', 'data' => array('oid' => base64_encode($orderid))));
+		}
+		Helper::response(array('code' => 1003, 'msg' => '订单异常，请稍后重试'));
+	}
+
 	public function payAction()
 	{
-		$data = array();
-		$oid = $this->get('oid',false);
-		if($oid AND strlen($oid)>0){
-			$oid = base64_decode($oid);
-			if($oid AND strlen($oid)>0){
-				$order_id = $this->getSession('order_id');
-				if($order_id AND strlen($order_id)>0 AND $order_id ==$oid ){
-					$orderid_string = new \Safe\MyString($oid);
-					$oid = $orderid_string->trimall()->qufuhao2()->getValue();
-					//20190115 针对需要支付的订单,进行时间查询限制,最多1天前
-					$starttime = strtotime("-1 day");
-					$where = "addtime>{$starttime}";
-					$order = $this->m_order->Where($where)->Where(array('orderid'=>$oid,'isdelete'=>0))->SelectOne();
-					if(!empty($order)){
-						if($order['status']>0){
-							$data['code']=1003;
-							$data['msg']='订单已支付';
-						}else{
-							//获取支付方式
-							$payments = $this->m_payment->getConfig();
-							$data['order'] = $order;
-							$data['payments'] = $payments;
-							$data['code']=1;
-						}
-					}else{
-						$data['code']=1002;
-						$data['msg']='订单不存在(最近1天)';
-					}
-				}else{
-					$data['code']=1003;
-					$data['msg']='拒绝查询';
+		$data = array('code' => 1001, 'msg' => '', 'order' => array(), 'payments' => array());
+		$oid = $this->get('oid', false);
+		$decoded = is_string($oid) ? base64_decode($oid, true) : false;
+		if (is_string($decoded) && $decoded !== '') {
+			$starttime = strtotime('-1 day');
+			$order = $this->m_order->Where(array('orderid' => $decoded, 'isdelete' => 0))
+				->Where('addtime >= ?', array($starttime))->SelectOne();
+			if (!is_array($order) || empty($order)) {
+				$data['code'] = 1002;
+				$data['msg'] = '订单不存在(最近1天)';
+			} elseif (!$this->isOrderOwner($order)) {
+				$data['code'] = 1003;
+				$data['msg'] = '拒绝查询：当前会话无权查看该订单';
+			} else {
+				$this->grantOrderQueryAuth($order['orderid']);
+				$data['order'] = $order;
+				$rawPayments = $this->m_payment->getConfig();
+				$safePayments = array();
+				foreach ($rawPayments as $alias => $p) {
+					$safePayments[] = array(
+						'alias' => $alias,
+						'payment' => isset($p['payment']) ? $p['payment'] : '',
+						'payname' => isset($p['payname']) ? $p['payname'] : '',
+						'payimage' => isset($p['payimage']) ? $p['payimage'] : '',
+						'active' => isset($p['active']) ? (int)$p['active'] : 0,
+					);
 				}
-			}else{
-				$data['code']=1001;
-				$data['msg']='订单不存在';
+				$data['payments'] = $safePayments;
+				$data['code'] = 1;
 			}
-		}else{
-			$data['code']=1001;
-			$data['msg']='订单不存在';
+		} else {
+			$data['msg'] = '订单号参数无效';
 		}
-		$data['title'] = "订单支付";
+		$data['title'] = '订单支付';
 		$this->getView()->assign($data);
 	}
-	
+
 	public function payajaxAction()
 	{
-		$paymethod = $this->getPost('paymethod');
-		$oid = $this->getPost('oid');
-		$csrf_token = $this->getPost('csrf_token');
-		if($paymethod AND $oid AND strlen($oid)>0 AND $csrf_token){
-			$oid = base64_decode($oid);
-			if($oid AND strlen($oid)>0){
-				$orderid_string = new \Safe\MyString($oid);
-				$oid = $orderid_string->trimall()->qufuhao2()->getValue();
-				
-				$payments = $this->m_payment->getConfig();
-				if(isset($payments[$paymethod]) AND !empty($payments[$paymethod])){
-					$payconfig = $payments[$paymethod];
-					if($payconfig['active']>0){
-						//获取订单信息
-						//20190115 针对需要支付的订单,进行时间查询限制,最多1天前
-						$starttime = strtotime("-1 day");
-						$where = "addtime>{$starttime}";
-						$order = $this->m_order->Where($where)->Where(array('orderid'=>$oid,'isdelete'=>0))->SelectOne();
-						if(is_array($order) AND !empty($order)){
-							if($order['status']>0){
-								$data = array('code' => 1004, 'msg' => '订单已支付成功');
-							}else{
-								try{
-									$orderid = $order['orderid'];
-									if($this->config['paysubjectswitch']=='0'){
-										$productname = $order['productname'];
-									}elseif($this->config['paysubjectswitch']=='1'){
-										$productname = $order['orderid'];
-									}else{
-										$productname = $this->config['paysubjectswitch'];
-									}
-									$payclass = "\\Pay\\".$paymethod."\\".$paymethod;
-									$PAY = new $payclass();
-									$params =array('pid'=>$order['pid'],'orderid'=>$orderid,'money'=>$order['money'],'productname'=>$productname,'webname'=>$this->config['webname'],'weburl'=>$this->config['weburl'],'qrserver'=>$this->config['qrserver']);
-									$data = $PAY->pay($payconfig,$params);
-								} catch (\Exception $e) {
-									$data = array('code' => 1005, 'msg' => $e->getMessage());
-								}
-							}
-						}else{
-							$data = array('code' => 1003, 'msg' => '订单不存在(最近1天)');
-						}
-					}else{
-						$data = array('code' => 1002, 'msg' => '支付渠道已关闭');
-					}
-				}else{
-					$data = array('code' => 1001, 'msg' => '支付渠道异常');
-				}
-			}else{
-				$data = array('code' => 1000, 'msg' => '丢失参数');
-			}
-		}else{
-			$data = array('code' => 1000, 'msg' => '丢失参数');
+		$paymethod = $this->getPost('paymethod', false);
+		$oid = $this->getPost('oid', false);
+		$csrf_token = $this->getPost('csrf_token', false);
+
+		if (!is_string($paymethod) || !preg_match('/^[a-zA-Z0-9_]+$/', $paymethod) || !is_string($oid) || $oid === '') {
+			Helper::response(array('code' => 1000, 'msg' => '丢失参数'));
 		}
-		Helper::response($data);
+		if (!$this->VerifyCsrfToken($csrf_token)) {
+			Helper::response(array('code' => 1001, 'msg' => '页面超时，请刷新页面后重试!'));
+		}
+		$decoded = base64_decode($oid, true);
+		if (!is_string($decoded) || $decoded === '') {
+			Helper::response(array('code' => 1000, 'msg' => '订单参数错误'));
+		}
+
+		$starttime = strtotime('-1 day');
+		$order = $this->m_order->Where(array('orderid' => $decoded, 'isdelete' => 0))
+			->Where('addtime >= ?', array($starttime))->SelectOne();
+		if (!is_array($order) || empty($order)) {
+			Helper::response(array('code' => 1003, 'msg' => '订单不存在(最近1天)'));
+		}
+		if (!$this->isOrderOwner($order)) {
+			Helper::response(array('code' => 1003, 'msg' => '无权操作他人订单'));
+		}
+		if ($this->isRateLimited('pay_ajax', 30, 300, $decoded)) {
+			Helper::response(array('code' => 1005, 'msg' => '操作过于频繁，请稍后再试'));
+		}
+		$this->hitRateLimit('pay_ajax', 300, $decoded);
+
+		if ((int)$order['status'] > 0) {
+			Helper::response(array('code' => 1004, 'msg' => '订单已支付成功'));
+		}
+
+		$payments = $this->m_payment->getConfig();
+		if (!isset($payments[$paymethod]) || empty($payments[$paymethod]) || (int)$payments[$paymethod]['active'] <= 0) {
+			Helper::response(array('code' => 1002, 'msg' => '支付渠道已关闭'));
+		}
+		$payclass = "\\Pay\\" . $paymethod . "\\" . $paymethod;
+		if (!class_exists($payclass) || !method_exists($payclass, 'pay')) {
+			Helper::response(array('code' => 1001, 'msg' => '支付渠道异常'));
+		}
+
+		try {
+			$payconfig = $payments[$paymethod];
+			if (isset($this->config['paysubjectswitch']) && $this->config['paysubjectswitch'] == '0') {
+				$productname = $order['productname'];
+			} elseif (isset($this->config['paysubjectswitch']) && $this->config['paysubjectswitch'] == '1') {
+				$productname = $order['orderid'];
+			} else {
+				$productname = isset($this->config['paysubjectswitch']) ? (string)$this->config['paysubjectswitch'] : (string)$order['productname'];
+			}
+			$PAY = new $payclass();
+			$params = array(
+				'pid' => $order['pid'],
+				'orderid' => $order['orderid'],
+				'money' => $order['money'],
+				'productname' => $productname,
+				'webname' => $this->config['webname'],
+				'weburl' => $this->config['weburl'],
+				'qrserver' => isset($this->config['qrserver']) ? $this->config['qrserver'] : '',
+			);
+			$data = $PAY->pay($payconfig, $params);
+			Helper::response($data);
+		} catch (\Throwable $e) {
+			Helper::response(array('code' => 1005, 'msg' => '支付请求处理失败'));
+		}
 	}
-	
-	//支付宝当面付生成二维码
+
 	public function showqrAction()
 	{
-		$url = $this->get('url',true);
-		if($url){
-			//增加安全判断
-			if(isset($_SERVER['HTTP_REFERER'])){
-				$referer_url = parse_url($_SERVER['HTTP_REFERER']);
-				$web_url = parse_url($this->config['weburl']);
-				// 范围增宽，放开子域名限制
-				#if($referer_url['host']!=$web_url['host']){
-				if(stripos($referer_url['host'],$web_url['host']) === false && stripos($web_url['host'],$referer_url['host']) === false){
-					$img = APP_PATH.'/public/res/images/pay/weburl-error.png';
-					@header("Content-Type:image/png");
-					echo file_get_contents($img);
-					exit();
-				}
-			}
-			try{
-				\PHPQRCode\QRcode::png($url);
-				exit();
-			} catch (\Exception $e) {
-				echo $e->getMessage();
-				exit();
-			}
-		}else{
+		\Yaf\Dispatcher::getInstance()->disableView();
+		$url = $this->get('url', false);
+		if (!is_string($url) || $url === '' || strlen($url) > 500) {
 			echo '参数丢失';
 			exit();
 		}
+		if ($this->isRateLimited('showqr', 60, 60)) {
+			http_response_code(429);
+			exit();
+		}
+		$this->hitRateLimit('showqr', 60);
+
+		$webHost = '';
+		if (!empty($this->config['weburl'])) {
+			$w = parse_url((string)$this->config['weburl']);
+			$webHost = isset($w['host']) ? strtolower($w['host']) : '';
+		}
+		$isRelative = (strpos($url, '/') === 0 && strpos($url, '//') !== 0 && strpos($url, '\\') === false);
+		$u = parse_url($url);
+		$urlHost = ($u && isset($u['host'])) ? strtolower($u['host']) : '';
+		$urlScheme = ($u && isset($u['scheme'])) ? strtolower($u['scheme']) : '';
+		$hostOk = ($webHost !== '' && $urlHost !== '' && $urlHost === $webHost && in_array($urlScheme, array('http', 'https'), true));
+		if (!$isRelative && !$hostOk) {
+			$this->outputQrErrorImage();
+		}
+		if (isset($_SERVER['HTTP_REFERER']) && $_SERVER['HTTP_REFERER'] !== '') {
+			$r = parse_url($_SERVER['HTTP_REFERER']);
+			$refHost = ($r && isset($r['host'])) ? strtolower($r['host']) : '';
+			if ($webHost !== '' && $refHost !== $webHost) {
+				$this->outputQrErrorImage();
+			}
+		}
+		try {
+			\PHPQRCode\QRcode::png($url);
+		} catch (\Throwable $e) {
+			echo '二维码生成失败';
+		}
+		exit();
 	}
-	
-	//专门针对第三种支付接口,获取
+
+	private function outputQrErrorImage()
+	{
+		$img = APP_PATH . '/public/res/images/pay/weburl-error.png';
+		if (is_file($img)) {
+			header('Content-Type: image/png');
+			echo file_get_contents($img);
+		}
+		exit();
+	}
+
 	public function payjumpAction()
 	{
-		$paymethod = $this->get('paymethod');
-		$orderid = $this->get('orderid');
-		if($paymethod AND $orderid AND strlen($orderid)>0){
-			$orderid_string = new \Safe\MyString($orderid);
-			$orderid = $orderid_string->trimall()->qufuhao2()->getValue();
-			$payments = $this->m_payment->getConfig();
-			if(isset($payments[$paymethod]) AND !empty($payments[$paymethod])){
-				$payconfig = $payments[$paymethod];
-				if($payconfig['active']>0){
-					//获取订单信息
-					//20190115 针对需要支付的订单,进行时间查询限制,最多1天前
-					$starttime = strtotime("-1 day");
-					$where = "addtime>{$starttime}";
-					$order = $this->m_order->Where($where)->Where(array('orderid'=>$orderid,'isdelete'=>0))->SelectOne();
-					if(is_array($order) AND !empty($order)){
-						if($order['status']>0){
-							$msg = '订单已支付成功';
-						}else{
-							try{
-								$payclass = "\\Pay\\".$paymethod."\\".$paymethod;
-								$PAY = new $payclass();
-								$params =array('orderid'=>$orderid,'money'=>$order['money'],'productname'=>$order['productname'],'weburl'=>$this->config['weburl'],'order'=>$order);
-								$msg = $PAY->jump($payconfig,$params);
-							} catch (\Exception $e) {
-								$msg = $e->getMessage();
-							}
-						}
-					}else{
-						$msg = '订单不存在(最近1天)';
-					}
-				}else{
-					$msg = '支付渠道已关闭';
-				}
-			}else{
-				$msg = '支付渠道异常';
-			}
-		}else{
-			$msg = '丢失参数';
+		\Yaf\Dispatcher::getInstance()->disableView();
+		$paymethod = $this->get('paymethod', false);
+		$orderid = $this->get('orderid', false);
+		if ($paymethod !== 'paypal' || !is_string($orderid) || $orderid === '') {
+			http_response_code(400);
+			exit('Invalid payment jump request');
 		}
-		echo $msg;
-		exit();
+		$orderid = preg_replace('/[^A-Za-z0-9_-]/', '', $orderid);
+		$payconfig = $this->m_payment->getNotifyConfig('paypal');
+		if (empty($payconfig)) {
+			http_response_code(400);
+			exit('Payment method unavailable');
+		}
+		$starttime = strtotime('-1 day');
+		$order = $this->m_order->Where(array('orderid' => $orderid, 'isdelete' => 0))
+			->Where('addtime >= ?', array($starttime))->SelectOne();
+		if (!is_array($order) || empty($order)) {
+			header('location:/');
+			exit();
+		}
+		if ($this->isRateLimited('pay_jump', 20, 300, $orderid)) {
+			http_response_code(429);
+			exit('Too many requests');
+		}
+		$this->hitRateLimit('pay_jump', 300, $orderid);
+
+		try {
+			$PAY = new \Pay\paypal\paypal();
+			$params = array('order' => $order, 'orderid' => $order['orderid'], 'paymethod' => $paymethod);
+			$PAY->jump($payconfig, $params);
+		} catch (\Throwable $e) {
+			header('location:/product/order/pay/?oid=' . urlencode(base64_encode($order['orderid'])));
+			exit();
+		}
 	}
 }

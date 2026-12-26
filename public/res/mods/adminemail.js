@@ -4,6 +4,12 @@ layui.define(['layer', 'form', 'table'], function(exports){
 	var form = layui.form;
 	var table = layui.table;
 
+	function escapeHtml(str) {
+		return String(str == null ? '' : str).replace(/[&<>"']/g, function(s) {
+			return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s];
+		});
+	}
+
 	table.render({
 		elem: '#table',
 		url: '/'+ADMIN_DIR+'/email/ajax',
@@ -20,48 +26,41 @@ layui.define(['layer', 'form', 'table'], function(exports){
 		]]
 	});
 
-	//页面加载完之后进行判断
-	var protocol = $('#protocol option:selected').val();
-	if(protocol=='smtp'){
-		$(".smtp-input").show();
-		$('#host').attr('lay-verify','required');
-		$('#mailaddress').attr('lay-verify','required');
-		$('#mailpassword').attr('lay-verify','required');
-		$('#port').attr('lay-verify','required');
-	}else{
-		$(".smtp-input").hide();
-		$('#host').attr('lay-verify','');
-		$('#mailaddress').attr('lay-verify','');
-		$('#mailpassword').attr('lay-verify','');
-		$('#port').attr('lay-verify','');
-	}
-	//选项卡选择后进行判断
-	form.on('select(protocol)', function(data){
-		if(data.value=='smtp'){
+	var isEdit = ($('input[name="method"]').val() === 'edit');
+
+	function syncProtocolFields(protocolVal) {
+		if (protocolVal == 'smtp') {
 			$(".smtp-input").show();
 			$('#host').attr('lay-verify','required');
 			$('#mailaddress').attr('lay-verify','required');
-			$('#mailpassword').attr('lay-verify','required');
+			$('#mailpassword').attr('lay-verify', isEdit ? '' : 'required');
 			$('#port').attr('lay-verify','required');
-		}else{
+		} else {
 			$(".smtp-input").hide();
 			$('#host').attr('lay-verify','');
 			$('#mailaddress').attr('lay-verify','');
 			$('#mailpassword').attr('lay-verify','');
 			$('#port').attr('lay-verify','');
 		}
-	}); 
+	}
 
+	syncProtocolFields($('#protocol option:selected').val() || $('#protocol').val() || 'smtp');
 
-	//修改资料
+	form.on('select(protocol)', function(data){
+		syncProtocolFields(data.value);
+	});
+
 	form.on('submit(email)', function(data){
 		data.field.csrf_token = TOKEN;
+		if (isEdit && data.field.mailpassword === '') {
+			delete data.field.mailpassword;
+		}
 		var i = layer.load(2,{shade: [0.5,'#fff']});
 		$.ajax({
 			url: '/'+ADMIN_DIR+'/email/editajax',
 			type: 'POST',
 			dataType: 'json',
-			data: data.field,
+			data: data.field
 		})
 		.done(function(res) {
 			if (res.code == '1') {
@@ -70,14 +69,15 @@ layui.define(['layer', 'form', 'table'], function(exports){
 					content: '提交成功',
 					btn: ['确定'],
 					yes: function(index, layero){
+						layer.close(index);
 					    location.reload();
 					},
-					cancel: function(){ 
+					cancel: function(){
 					    location.reload();
 					}
 				});
 			} else {
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 			}
 		})
 		.fail(function() {
@@ -87,7 +87,7 @@ layui.define(['layer', 'form', 'table'], function(exports){
 			layer.close(i);
 		});
 
-		return false; //阻止表单跳转。如果需要表单跳转，去掉这段即可。
+		return false;
 	});
 
 	exports('adminemail',null)

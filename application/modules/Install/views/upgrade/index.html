@@ -8,12 +8,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <meta name="keywords" content="资料空白">
 	<meta name="author" content="资料空白">
-	<meta name="version" content="<?php echo VERSION;?>">
+	<meta name="version" content="<?php echo h(VERSION);?>">
     <meta name="description" content="ZFAKA平台正在由资料空白开发">
     <link rel="stylesheet" href="/res/layui/css/layui.css">
     <link rel="stylesheet" href="/res/css/install.css">
     <script>
-    var TOKEN = "<?php echo $csrf_token;?>";
+    var TOKEN = "<?php echo h(isset($csrf_token) ? $csrf_token : '');?>";
+    var ADMIN_DIR = "<?php echo h(defined('ADMIN_DIR') ? ADMIN_DIR : (isset($admindir) ? $admindir : ''));?>";
     if (self != top) {
         top.location = self.location;
     }
@@ -26,14 +27,11 @@
             <a class="fly-logo" href="/"><img src="/res/images/logo.png" alt="layui"></a>
             <ul class="layui-nav fly-nav">
                 <li class="layui-nav-item">
-                    <a href="javascript:;">安装</a>
+                    <a href="javascript:;">安装升级</a>
                 </li>
             </ul>
 
     </div>
-    <script>
-	var ADMIN_DIR = "<?php echo ADMIN_DIR;?>";
-    </script>
 	<div class="layui-container fly-marginTop fly-user-main">
 		<div class="layui-row layui-col-space15">
 			<div class="layui-card" style="color:#000000;">
@@ -41,28 +39,32 @@
 			  <div class="layui-card-body">
 				<div class="layui-form-pane layui-tab-item layui-show">
 					<blockquote class="layui-elem-quote layui-text">
-						<p>为防止升级失败,升级前,请自行备份好数据库!</p>
+						<p>为防止升级失败，升级前请自行备份好数据库与网站文件！升级过程中请勿关闭或刷新页面。</p>
 					</blockquote>
 					
 					<fieldset class="layui-elem-field layui-field-title" style="margin-top: 30px;">
 					  <legend>本次更新内容：</legend>
 					</fieldset>
 					<blockquote class="layui-elem-quote layui-quote-nm">
-						<p>当前版本：<?php echo $version;?></p>
-						<p>升级版本：<?php echo $update_version;?></p>
-						<p><?php echo $upgrade_desc;?></p>
+						<p>当前版本：<?php echo h(isset($version) ? $version : '');?></p>
+						<p>目标版本：<?php echo h(isset($update_version) ? $update_version : '');?></p>
+						<?php if(isset($pending_versions) && $pending_versions !== ''):?>
+						<p>待执行版本：<?php echo h($pending_versions);?></p>
+						<?php endif;?>
+						<p><?php echo nl2br(h(isset($upgrade_desc) ? $upgrade_desc : ''));?></p>
 					</blockquote>
 					
-					<?php if(strlen($upgrade_sql)>0):?>
-					<pre class="layui-code layui-box layui-code-view"><?php echo $upgrade_sql;?></pre>
+					<?php if(isset($upgrade_sql) && strlen($upgrade_sql) > 0):?>
+					<pre class="layui-code layui-box layui-code-view"><?php echo h($upgrade_sql);?></pre>
 					<?php endif;?>
 					
-					<?php if($button):?>
+					<?php if(!empty($button)):?>
 					<form class="layui-form" method="post">
-					<p style="margin-bottom: 0;text-align:center">
-						<input type="hidden" name="method" value="upgrade">
-						<button class="layui-btn" key="set-mine" lay-filter="upgrade_button" lay-submit>立即升级</button>
-                    </p>
+						<input type="hidden" name="csrf_token" value="<?php echo h(isset($csrf_token) ? $csrf_token : '');?>">
+						<p style="margin-bottom: 0;text-align:center">
+							<input type="hidden" name="method" value="upgrade">
+							<button class="layui-btn" key="set-mine" lay-filter="upgrade_button" lay-submit>立即升级</button>
+	                    </p>
 					</form>
 					<?php endif;?>
 				</div>
@@ -72,12 +74,12 @@
 	</div>
 <!--引入公共底文件-->
 	<div class="fly-footer">
-	  <p>Powered by <a href="https://github.com/zlkbdotnet/zfaka/" target="_blank">ZFAKA <?php echo VERSION;?></a></p>
+	  <p>Powered by <a href="https://github.com/zlkbdotnet/zfaka/" target="_blank">ZFAKA <?php echo h(VERSION);?></a></p>
 	</div>
 <script src="/res/layui/layui.js"></script>
 <script>
 layui.config({
-  version: "<?php echo VERSION;?>"
+  version: "<?php echo h(VERSION);?>"
   ,base: '/res/mods/'
 }).use('common');
 layui.use('element', function(){

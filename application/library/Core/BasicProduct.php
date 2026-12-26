@@ -1,151 +1,183 @@
 <?php
 /**
- * File: BasicPc.php
- * Functionality: Basic Controller(再整理)
- * Author: 资料空白
- * Date: 2016-3-8
+ * File: BasicProduct.php
+ * Product (front store) base controller.
  */
-
 class ProductBasicController extends BasicController
 {
-	//用户标识
 	protected $uinfo = array();
-	//用户ID
 	protected $userid = 0;
-	//登录标识
 	protected $login = FALSE;
-	//模版基础路径
-	protected $tplBase = "";
-	
-    public $serverPrivateKey = "MIICeAIBADANBgkqhkiG9w0BAQEFAASCAmIwggJeAgEAAoGBAPiKwTi/M+PNwqvKI37LyTDWF3sRDHuOariVfBpIEv3976jViWDsTHNL5oxd+D2mRqdty3KM3SySItPE2DCQj/j7FoDn7Gz+F34GiqOmGKoRIBZy4N6C2P4d7G2x2DtMk2dMwg6/ZMzXumuyeziEXUMnPlpIomroaTCGWPr2/tmxAgMBAAECgYEAjK3FNoCLN2sUwDX3J2Ljqx/TRJZe0WTIJVh/WUTocxmT2KWdT94QW8ZfZZ4ez45ZOZWc7WasHflNez5U/BAnXLH89XmCuAWdCUqbkDm7fD76qa0gO0ScQrZQ34fTkBYaW2EAM40Mqd8rCAEuCBu6JVkP7wnaAU1MeQEvmVtv0H0CQQD848oh3WYoWZacUmq84udlnbycRAySka/J8/VImYVmQ2O/i4Y/GAZOeHtjrtfNZAtOxCbAkpnpmZfdgoIx3bd3AkEA+5lGwc5krprOHFVsJLiWLLpV+aFBPD5IrATaJ6X+l6EAxl1gUhaGlz85r9Jy6HCGi6Mv07gmPmgzUVjb+XsSFwJAKtzhEcRY4FXu9Sfy93juB4coxMOz7dPLm8tBs8Bxn9ekPH8FjgQgbYR2RXsJEML4N61/c/xlIfbqipzoPFN8GQJBAMnp+ZoBvFVQEUc12sMhjAu7QtJCcmsZhRLgFf+pvMcNQ+Tt/SYDw+HPsMkEuIkH/UJFJVXhPHfrAfwvtuHhveMCQQCMXoBkqc8GhjaXPvW0ZJ2IVu+5lo/YhCG4GY2YsLPysA7XMJMwojuETHwcuqMJ2fXvIxrlGTLjGJmV9Bi7nebO";
-    public $serverPublicKey = "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQD4isE4vzPjzcKryiN+y8kw1hd7EQx7jmq4lXwaSBL9/e+o1Ylg7ExzS+aMXfg9pkanbctyjN0skiLTxNgwkI/4+xaA5+xs/hd+BoqjphiqESAWcuDegtj+Hextsdg7TJNnTMIOv2TM17prsns4hF1DJz5aSKJq6Gkwhlj69v7ZsQIDAQAB";
-  	
-	public function init(){	
-		parent::init();
-		if(file_exists(INSTALL_LOCK)){
-			//系统相关参数
-			$sysvars = $data = array();
-			$sysvars['isHttps']=$this->isHttps=isHttps();
-			$sysvars['isAjax']=$this->isAjax=isAjax();
-			$sysvars['isGet']=$this->isGet=isGet();
-			$sysvars['isPost']=$this->isPost=isPost();
-			$sysvars['currentUrl']=stripHTML(str_replace('//', '/',$_SERVER['REQUEST_URI']));
-			$sysvars['currentUrlSign']=md5(URL_KEY.$sysvars['currentUrl']);
-			$data['sysvars']=$sysvars;
+	protected $tplBase = '';
+	protected $tpl = '';
+	protected $csrfSessionKey = 'csrf_token_product';
 
-			//登录相关判断
+	public static function allowedThemes() {
+		return array('choice', 'hibiscus', 'hyacinth', 'shadan');
+	}
+
+	public function init() {
+		parent::init();
+		if (file_exists(INSTALL_LOCK)) {
+			$sysvars = $data = array();
+			$sysvars['isHttps'] = $this->isHttps = isHttps();
+			$sysvars['isAjax'] = $this->isAjax = isAjax();
+			$sysvars['isGet'] = $this->isGet = isGet();
+			$sysvars['isPost'] = $this->isPost = isPost();
+			$sysvars['currentUrl'] = stripHTML(str_replace('//', '/', isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/'));
+			$sysvars['currentUrlSign'] = md5(URL_KEY . $sysvars['currentUrl']);
+			$data['sysvars'] = $sysvars;
+
 			$uinfo = $this->getSession('uinfo');
-			if(is_array($uinfo) AND !empty($uinfo) AND $uinfo['expiretime']>time()){
+			if (is_array($uinfo) && !empty($uinfo) && !empty($uinfo['id']) && isset($uinfo['expiretime']) && $uinfo['expiretime'] > time()) {
 				$groupName = $this->load('user_group')->getConfig();
-				$uinfo['groupName'] = $groupName[$uinfo['groupid']];
-				$uinfo['expiretime'] = time() + 15*60;
-				$this->setSession('uinfo',$uinfo);
-				$data['login']=$this->login=true;
-				$data['uinfo']= $this->uinfo=$uinfo;
-				$this->userid=$uinfo['id'];
-			}else{
+				$uinfo['groupName'] = isset($groupName[$uinfo['groupid']]) ? $groupName[$uinfo['groupid']] : '';
+				$uinfo['expiretime'] = time() + 15 * 60;
+				$this->setSession('uinfo', $uinfo);
+				$data['login'] = $this->login = true;
+				$data['uinfo'] = $this->uinfo = $uinfo;
+				$this->userid = (int)$uinfo['id'];
+			} else {
 				$data['login'] = $this->login = false;
 				$this->unsetSession('uinfo');
 			}
-			
-				//基础配置config
-				$this->config = $this->load('config')->getConfig();
-				if((isset($this->config['web_name']) AND strlen($this->config['web_name'])>0)==false){
-					$this->config['web_name'] = WEB_NAME;
-				}
-				$data['config']= $this->config;		
-				//模版基础路径赋值
-				if(isset($this->config['tpl'])){
-					$this->getView()->setScriptPath( APP_PATH."/templates/".$this->config['tpl']);
-					$data['tplBase'] = $this->tplBase = APP_PATH."/templates/".$this->config['tpl'];
-				}
-			
-			//防csrf攻击
+
+			$this->config = $this->load('config')->getConfig();
+			if (!isset($this->config['web_name']) || (string)$this->config['web_name'] === '') {
+				$this->config['web_name'] = WEB_NAME;
+			}
+			$data['config'] = $this->config;
+			$theme = isset($this->config['tpl']) ? (string)$this->config['tpl'] : 'hyacinth';
+			if (!in_array($theme, self::allowedThemes(), true) || !is_dir(APP_PATH . '/templates/' . $theme)) {
+				$theme = 'hyacinth';
+			}
+			$this->getView()->setScriptPath(APP_PATH . '/templates/' . $theme);
+			$data['tplBase'] = $this->tplBase = APP_PATH . '/templates/' . $theme;
+
 			$data['csrf_token'] = $this->createCsrfToken();
-			
 			$this->getView()->assign($data);
 		}
 	}
 
-    //生成JWT token
-    public function createToken()
-    {
-        $tokenKey = array(
-            "iss" => "http://zlkb.net",  //jwt签发者
-            "aud" => 'RPC',                     //接收jwt的一方
-            "exp" => time() + 600,               //过期时间
-        );
-        return JWT::encode($tokenKey, self::readRSAKey($this->serverPrivateKey), 'RS256');
-    }
-    //为JWT准备的，证书处理函数
-    private static function readRSAKey($key)
-    {
-        $isPrivate = strlen($key) > 500;
-        if ($isPrivate) {
-            $lastKey = chunk_split($key, 64, "\n");
-            $lastKey = "-----BEGIN RSA PRIVATE KEY-----\n" . $lastKey . "-----END RSA PRIVATE KEY-----\n";
-            return $lastKey;
-        } else {
-            $lastKey = chunk_split($key, 64, "\n");
-            $lastKey = "-----BEGIN PUBLIC KEY-----\n" . $lastKey . "-----END PUBLIC KEY-----\n";
-            return $lastKey;
-        }
-    }	
-	public function show_message($code='',$msg='',$url='/'){
-		$this->forward("Index",'Showmsg','index',array('code'=>$code,'msg'=>$msg,'url'=>$url));
-		return FALSE; 
+	public function show_message($code = '', $msg = '', $url = '/') {
+		$this->forward('Index', 'Showmsg', 'index', array('code' => $code, 'msg' => $msg, 'url' => $url));
+		return FALSE;
 	}
-	
-	//生成csrftoken　防csrf攻击
-    private function createCsrfToken(){
-    	$csrf_token = $this->getSession('csrf_token');
-		$isCreate = false;
-		if($csrf_token){
-			try {
-				if(!isAjax()){
-					$decoded = JWT::decode($csrf_token, self::readRSAKey($this->serverPublicKey), array('RS256'));
-					$tokenKey = (array)$decoded;
-					if (is_array($tokenKey) AND !empty($tokenKey)) {
-						
-		
-					} else {
-						$isCreate = true;
-					}
-				}
-			}catch(\Exception $e){
-				$isCreate = true;
-			}
-		}else{
-			$isCreate = true;
+
+	public static function normalizeChapwd($chapwd) {
+		if (!is_string($chapwd)) return '';
+		$chapwd = trim($chapwd);
+		if ($chapwd === '') return '';
+		$chapwd = preg_replace('/[\x00-\x1F<>"\'`\\\\]/', '', $chapwd);
+		return function_exists('mb_substr') ? mb_substr($chapwd, 0, 50, 'UTF-8') : substr($chapwd, 0, 50);
+	}
+
+	public function rememberOrderOwner($orderid) {
+		$orderid = (string)$orderid;
+		if ($orderid === '') return;
+		$owned = $this->getSession('order_owned');
+		if (!is_array($owned)) $owned = array();
+		$owned[$orderid] = time();
+		if (count($owned) > 20) {
+			$owned = array_slice($owned, -20, null, true);
 		}
-		
-    	if($isCreate == true){
-    		$csrf_token=$this->createToken(); 
-			$this->setSession('csrf_token',$csrf_token);
-    	}
-		return $csrf_token;
+		$this->setSession('order_owned', $owned);
+		$this->setSession('order_id', $orderid);
+		$this->grantOrderQueryAuth($orderid);
 	}
-	//验证csrftoken 防csrf攻击
-	public function VerifyCsrfToken($csrf_token=''){
-		$csrf_token = $csrf_token?$csrf_token:$this->getPost('csrf_token',false);
-		$session_csrf_token = $this->getSession('csrf_token',false); 
-		if($session_csrf_token && $session_csrf_token==$csrf_token){
-			try {
-				$decoded = JWT::decode($csrf_token, self::readRSAKey($this->serverPublicKey), array('RS256'));
-                $tokenKey = (array)$decoded;
-                if (is_array($tokenKey) AND !empty($tokenKey)) {
-					if(!isAjax()){
-						$this->setSession('csrf_token','');
-					}
-					return true;
-                } else {
-                    return false;
-                }
-			}catch(\Exception $e){
-				return false;
-			}
-		}else{
+
+	public function grantOrderQueryAuth($orderid) {
+		$orderid = (string)$orderid;
+		if ($orderid === '') return;
+		$auth = $this->getSession('order_query_auth');
+		if (!is_array($auth)) $auth = array();
+		$auth[$orderid] = time();
+		if (count($auth) > 30) {
+			$auth = array_slice($auth, -30, null, true);
+		}
+		$this->setSession('order_query_auth', $auth);
+	}
+
+	public function isOrderOwner($order) {
+		if (!is_array($order) || empty($order['orderid'])) return false;
+		$oid = (string)$order['orderid'];
+		if ($this->login && $this->userid && !empty($order['userid']) && (int)$order['userid'] === (int)$this->userid) {
+			return true;
+		}
+		$sessOrderId = $this->getSession('order_id');
+		if (is_string($sessOrderId) && $sessOrderId !== '' && hash_equals($sessOrderId, $oid)) {
+			return true;
+		}
+		$owned = $this->getSession('order_owned');
+		if (is_array($owned) && isset($owned[$oid])) {
+			return true;
+		}
+		return false;
+	}
+
+	public function canExtractOrderKami($order) {
+		if (!is_array($order) || empty($order['orderid'])) return false;
+		if ($this->isOrderOwner($order)) return true;
+		$auth = $this->getSession('order_query_auth');
+		return is_array($auth) && isset($auth[$order['orderid']]);
+	}
+
+	public function encryptOrderCookie($orderid) {
+		$enc = new Encryption();
+		return $enc->encrypt((string)$orderid);
+	}
+
+	public function decryptOrderCookie($cipher) {
+		if (!is_string($cipher) || $cipher === '') return '';
+		$enc = new Encryption();
+		return (string)$enc->decrypt($cipher);
+	}
+
+	public function grantPasswordAccess($type, $id, $password) {
+		$type = $type === 'group' ? 'group' : 'product';
+		$id = (int)$id;
+		$map = $this->getSession('pwd_access');
+		if (!is_array($map)) $map = array();
+		if (!isset($map[$type]) || !is_array($map[$type])) $map[$type] = array();
+		$map[$type][$id] = hash('sha256', (string)$password);
+		if (count($map[$type]) > 50) {
+			$map[$type] = array_slice($map[$type], -50, null, true);
+		}
+		$this->setSession('pwd_access', $map);
+	}
+
+	public function hasPasswordAccess($type, $id, $password) {
+		$type = $type === 'group' ? 'group' : 'product';
+		$map = $this->getSession('pwd_access');
+		if (!is_array($map) || empty($map[$type]) || !is_array($map[$type])) return false;
+		$id = (int)$id;
+		if (!isset($map[$type][$id])) return false;
+		return hash_equals($map[$type][$id], hash('sha256', (string)$password));
+	}
+
+	public function isPasswordRateLimited($type, $id) {
+		$type = $type === 'group' ? 'group' : 'product';
+		return $this->isRateLimited('pwd_try', 15, 600, $type . (int)$id);
+	}
+
+	public function verifyPasswordWithLimit($type, $id, $input, $expected) {
+		$type = $type === 'group' ? 'group' : 'product';
+		if ($this->isPasswordRateLimited($type, $id)) return false;
+		if (!is_string($input) || !is_string($expected) || $input === '' || $expected === '') {
+			$this->hitRateLimit('pwd_try', 600, $type . (int)$id);
 			return false;
 		}
+		if (hash_equals($expected, $input)) {
+			$this->grantPasswordAccess($type, (int)$id, $expected);
+			return true;
+		}
+		$this->hitRateLimit('pwd_try', 600, $type . (int)$id);
+		return false;
+	}
+
+	public static function renderDescriptionHtml($raw) {
+		// 兼容历史一次 htmlspecialchars 入库的数据与当前 cleanHtml 原文存储；解码一次后经白名单净化保证安全
+		$decoded = htmlspecialchars_decode((string)$raw, ENT_QUOTES);
+		return cleanHtml($decoded);
 	}
 }

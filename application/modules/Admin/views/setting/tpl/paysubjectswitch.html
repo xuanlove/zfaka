@@ -1,10 +1,11 @@
+<?php $isCustomSubject = ($item['value'] !== '0' && $item['value'] !== '1');?>
 <?php include ADMIN_COMMON_PATH.'/header.html';?>
 <div class="layui-container fly-marginTop fly-user-main">
     <?php include ADMIN_COMMON_PATH.'/setting-nav.html';?>
     <div class="fly-panel fly-panel-user" pad20>
-        <div class="layui-tab layui-tab-brief" lay-filter="email">
+        <div class="layui-tab layui-tab-brief" lay-filter="user">
             <ul class="layui-tab-title" id="LAY_mine">
-                <li class="" lay-id="info"><a href="/<?php echo ADMIN_DIR;?>/setting">配置中心</a></li>
+                <li class="" lay-id="info"><a href="/<?php echo h(ADMIN_DIR);?>/setting">配置中心</a></li>
                 <li class="layui-this" lay-id="info">编辑</li>
             </ul>
             <div class="layui-tab-content" style="padding: 20px 0;">
@@ -13,35 +14,34 @@
                         <div class="layui-form-item">
                             <label for="name" class="layui-form-label">配置名</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="name" name="name" readonly="readonly" disabled lay-verify="required" autocomplete="off" value="<?php echo $item['name'];?>" class="layui-input">
+                                <input type="text" id="name" name="name" readonly="readonly" disabled lay-verify="required" autocomplete="off" value="<?php echo h($item['name']);?>" class="layui-input">
                             </div>
                         </div>
-                        
-						<div class="layui-form-item">
-                            
-							<label for="value" class="layui-form-label">值</label>
-							<div class="layui-input-inline" id="user-chose">
-								 <select name="value">
-									<option value="0" <?php if($item['value']=="0"):?>selected=""<?php endif;?>>商品名</option>
-									<option value="1" <?php if($item['value']=="1"):?>selected=""<?php endif;?>>订单号</option>
-								  </select>
-							</div>
-                            <div class="layui-input-inline" id="user-input" style="display: none;">  
-                                <input type="text" name="value" lay-verify="required" autocomplete="off" value="<?php echo $item['value'];?>" class="layui-input">
-							</div>
-							
-							<a onclick="input_change()">自定义</a>
-						</div>
-                        
-                       
+
+                        <div class="layui-form-item">
+                            <label for="paysubject_select" class="layui-form-label">值</label>
+                            <div class="layui-input-inline" id="user-chose"<?php if($isCustomSubject):?> style="display:none;"<?php endif;?>>
+                                <select id="paysubject_select" name="value"<?php if($isCustomSubject):?> disabled="disabled"<?php endif;?>>
+                                    <option value="0" <?php if($item['value']=="0"):?>selected="selected"<?php endif;?>>商品名</option>
+                                    <option value="1" <?php if($item['value']=="1"):?>selected="selected"<?php endif;?>>订单号</option>
+                                </select>
+                            </div>
+                            <div class="layui-input-inline" id="user-input"<?php if($isCustomSubject):?> style="display:inline-block;"<?php else:?> style="display:none;"<?php endif;?>>
+                                <input type="text" id="paysubject_input" name="value" maxlength="100" autocomplete="off" value="<?php if($isCustomSubject):?><?php echo h($item['value']);?><?php endif;?>"<?php if(!$isCustomSubject):?> disabled="disabled"<?php endif;?> class="layui-input">
+                            </div>
+                            <div class="layui-input-inline">
+                                <a href="javascript:;" id="custom_subject_link" class="layui-btn layui-btn-xs layui-btn-normal">切换自定义/预设</a>
+                            </div>
+                        </div>
+
                         <div class="layui-form-item layui-form-text">
                             <label for="tag" class="layui-form-label">备注</label>
                             <div class="layui-input-block">
-                                <textarea placeholder="" id="tag" name="tag" readonly="readonly" disabled autocomplete="off" class="layui-textarea" style="height: 80px;"><?php echo $item['tag'];?></textarea>
+                                <textarea placeholder="" id="tag" name="tag" readonly="readonly" disabled autocomplete="off" class="layui-textarea" style="height: 80px;"><?php echo h($item['tag']);?></textarea>
                             </div>
                         </div>
                         <div class="layui-form-item">
-                            <input type="hidden" name="id" value="<?php echo $item['id'];?>">
+                            <input type="hidden" name="id" value="<?php echo h($item['id']);?>">
                             <input type="hidden" name="method" value="edit">
                             <button class="layui-btn" key="set-mine" lay-filter="edit" lay-submit>确认修改</button>
                         </div>
@@ -52,17 +52,25 @@
     </div>
 </div>
 
-<!--引入公共底文件-->
 <?php include ADMIN_COMMON_PATH.'/footer.html';?>
 <script>
-layui.use(['adminsetting','jquery'],function(){
-<?php
-    if($item['value']!="0" && $item['value']!="1"){
-        echo "input_change();";
-    }?>
+layui.use(['adminsetting', 'jquery'], function(){
+    var $ = layui.jquery;
+    function syncSubjectControls() {
+        var selectVisible = $('#user-chose').is(':visible');
+        if (selectVisible) {
+            $('#paysubject_select').prop('disabled', false);
+            $('#paysubject_input').prop('disabled', true);
+        } else {
+            $('#paysubject_select').prop('disabled', true);
+            $('#paysubject_input').prop('disabled', false);
+        }
+    }
+    $('#custom_subject_link').on('click', function(){
+        $('#user-chose, #user-input').toggle();
+        syncSubjectControls();
+        layui.form.render('select');
+    });
+    syncSubjectControls();
 });
-function input_change(){
-    layui.jquery("#user-chose").toggle();
-    layui.jquery("#user-input").toggle();
-}
 </script>

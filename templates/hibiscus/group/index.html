@@ -1,17 +1,15 @@
-<?php include '../templates/hibiscus/common/header.html';?>
+<?php include __DIR__ . '/../common/header.html'; ?>
 <div class="layui-container fly-marginTop fly-user-main">
     <div class="layui-row">
 		<!-- 公告-->
-		<?php if(isset($config['notice']) AND $config['notice']):?>
+		<?php if (!empty($config['notice'])): ?>
 		<blockquote class="layui-elem-quote layui-text" style="background-color: #ffffff;">
 			<i class="layui-icon layui-icon-speaker"></i><?php echo $config['notice'];?>
 		</blockquote>
 		<?php endif;?>
         <div class="layui-card layui-form-pane">
-		
-            <div class="layui-card-header layui-hide-xs">"<?php echo $products_type['name'];?>"分类下的商品</div>
+            <div class="layui-card-header layui-hide-xs">"<?php echo h(isset($products_type['name']) ? $products_type['name'] : ''); ?>"分类下的商品</div>
 			<div class="layui-tab-brief layui-hide-md"><ul class="layui-tab-title"><li class="layui-this">购买商品</li><li class=""><a href="/product/query">查询订单</a></li></ul></div>
-			
             <div class="layui-card-body" id="prodcut_num">
 				<table class="layui-table" id="table" lay-filter="table"></table>
 			</div>
@@ -19,32 +17,72 @@
     </div>
 </div>
 <script type="text/html" id="name">
-    <a href="/product/{{d.id}}.html">{{d.name}}</a>
+    <a href="/product/{{= d.id}}.html">{{= d.name}}</a>
 </script>
 <script type="text/html" id="auto">
-    {{# if(d.auto >0){ }}
+    {{# if(d.auto > 0){ }}
     <span class="layui-badge layui-bg-green">自动发货</span>
     {{# } else { }}
     <span class="layui-badge layui-bg-gray">手工发货</span>
     {{# } }}
 </script>
 <script type="text/html" id="qty">
-    {{# if(d.stockcontrol >0){ }}
-        {{d.qty}}
+    {{# if(d.stockcontrol > 0){ }}
+        {{= d.qty}}
     {{# } else { }}
         <span class="layui-badge layui-bg-gray">不限量</span>
     {{# } }}
 </script>
 <script type="text/html" id="opt">
-	{{# if(d.stockcontrol >0 && d.qty=="0"){ }}
+	{{# if(d.stockcontrol > 0 && Number(d.qty) <= 0){ }}
 	<a class="layui-btn layui-btn-xs layui-btn-disabled" href="javascript:;">购买</a>
 	{{# } else { }}
-    <a class="layui-btn layui-btn-warm layui-btn-xs" href="/product/{{d.id}}.html">购买</a>
+    <a class="layui-btn layui-btn-warm layui-btn-xs" href="/product/{{= d.id}}.html">购买</a>
 	{{# } }}
 </script>
-<!--引入公共底文件-->
-<?php include '../templates/hibiscus/common/footer.html';?>
+<?php include __DIR__ . '/../common/footer.html'; ?>
 <script>
-layui.use('product-list');
-var TID = "<?php echo $products_type['id'];?>";
+layui.use(['layer', 'table', 'form'], function(){
+	var layer = layui.layer;
+	var table = layui.table;
+	var device = layui.device();
+	var TID = <?php echo h((int)(isset($products_type['id']) ? $products_type['id'] : 0)); ?>;
+
+	function buildCols() {
+		if (device.weixin || device.android || device.ios) {
+			return [[
+				{field: 'name', title: '商品名称', templet: '#name', minWidth: 120},
+				{field: 'price', title: '单价', width: 80},
+				{field: 'opt', title: '操作', width: 80, templet: '#opt', align: 'center', fixed: 'right'}
+			]];
+		}
+		return [[
+			{field: 'name', title: '商品名称', templet: '#name', minWidth: 120},
+			{field: 'price', title: '单价', width: 80},
+			{field: 'qty', title: '库存', width: 80, templet: '#qty', align: 'center'},
+			{field: 'qty_sell', title: '销量', width: 80, align: 'center'},
+			{field: 'auto', title: '发货模式', width: 100, templet: '#auto', align: 'center'},
+			{field: 'opt', title: '操作', width: 120, templet: '#opt', align: 'center', fixed: 'right'}
+		]];
+	}
+
+	function renderGroupTable(where) {
+		table.render({
+			elem: '#table',
+			url: '/product/get',
+			method: 'get',
+			where: where,
+			page: true,
+			cellMinWidth: 60,
+			cols: buildCols(),
+			done: function(res) {
+				if (!res || Number(res.code) !== 0) {
+					layer.msg((res && res.msg) ? res.msg : '获取商品列表失败', {icon: 2, time: 5000});
+				}
+			}
+		});
+	}
+
+	renderGroupTable({tid: TID});
+});
 </script>

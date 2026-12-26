@@ -5,10 +5,10 @@
         <div class="layui-tab layui-tab-brief" lay-filter="user">
             <ul class="layui-tab-title" id="LAY_mine">
                 <li class="layui-this" lay-id="list">卡密管理</li>
-                <li class="" lay-id="add"><a href="/<?php echo ADMIN_DIR;?>/productscard/add">添加</a></li>
-				<li class="" lay-id="addplus"><a href="/<?php echo ADMIN_DIR;?>/productscard/addplus">批量添加</a></li>
-                <li class="" lay-id="import"><a href="/<?php echo ADMIN_DIR;?>/productscard/import">导入</a></li>
-				<li class="" lay-id="download"><a href="/<?php echo ADMIN_DIR;?>/productscard/download">导出</a></li>
+                <li class="" lay-id="add"><a href="/<?php echo h(ADMIN_DIR);?>/productscard/add">添加</a></li>
+				<li class="" lay-id="addplus"><a href="/<?php echo h(ADMIN_DIR);?>/productscard/addplus">批量添加</a></li>
+                <li class="" lay-id="import"><a href="/<?php echo h(ADMIN_DIR);?>/productscard/import">导入</a></li>
+				<li class="" lay-id="download"><a href="/<?php echo h(ADMIN_DIR);?>/productscard/download">导出</a></li>
             </ul>
             <div class="layui-tab-content" style="padding: 20px 0;">
                 <div class="layui-form layui-form-pane layui-tab-item layui-show">
@@ -26,7 +26,7 @@
 									<option value="0" >筛选商品</option>
                                     <?php if(!empty($products)):?>
                                     <?php foreach($products AS $p):?>
-                                    <option value="<?php echo $p['id'];?>"><?php echo $p['name'];?></option>
+                                    <option value="<?php echo h($p['id']);?>"><?php echo h($p['name']);?></option>
                                     <?php endforeach;?>
                                     <?php endif;?>
 								</select>
@@ -83,7 +83,11 @@
                 {{# } }}
             </script>
             <script type="text/html" id="opt">
-				<a data-href="/<?php echo ADMIN_DIR;?>/productscard/delete/?id={{d.id}}" class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>
+                {{# if(parseInt(d.active, 10) === 0){ }}
+				<a data-href="/<?php echo h(ADMIN_DIR);?>/productscard/delete/?id={{d.id}}" class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>
+                {{# } else { }}
+                <span class="layui-badge layui-bg-gray">已使用</span>
+                {{# } }}
             </script>
         </div>
     </div>

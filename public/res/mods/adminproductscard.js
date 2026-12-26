@@ -4,20 +4,25 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 	var table = layui.table;
 	var form = layui.form;
 	var upload = layui.upload;
-	//拖拽上传
+
+	function escapeHtml(str) {
+		return String(str == null ? '' : str).replace(/[&<>"']/g, function(s) {
+			return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s];
+		});
+	}
+
 	upload.render({
 		elem: '#import_cards'
-		,url: '/'+ADMIN_DIR+'/productscard/importajax/'
+		,url: '/'+ADMIN_DIR+'/productscard/importajax'
 		,auto: false
-		,accept: 'file' //普通文件
-		,exts: 'txt' //只允许txt文件
-		,size: 100 //限制文件大小，单位 KB
-		//,bindAction: '#startUploadfff'
+		,accept: 'file'
+		,exts: 'txt'
+		,size: 2048
+		,data: {'csrf_token': TOKEN}
 		,done: function(res){
-			//console.log(res)
 		}
 	});
-	
+
 	form.on('select(typeid)', function(data){
 		if (data.value == 0) return;
 		$.ajax({
@@ -25,38 +30,34 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 			type: 'POST',
 			dataType: 'json',
 			data: {'tid': data.value,'csrf_token':TOKEN},
-			beforeSend: function () {
-			},
 			success: function (res) {
 				if (res.code == '1') {
 					var html = "";
-					var list = res.data.products;
+					var list = res.data && res.data.products ? res.data.products : [];
 					for (var i = 0, j = list.length; i < j; i++) {
-						html += '<option value='+list[i].id+'>'+list[i].name+'</option>';
+						html += '<option value="' + (parseInt(list[i].id, 10) || 0) + '">' + escapeHtml(list[i].name) + '</option>';
 					}
-					$('#productlist').html("<option value=\"0\">请选择</option>" + html);
+					$('#productlist').html('<option value="0">请选择</option>' + html);
 					form.render('select');
 				} else {
 					form.render('select');
-					layer.msg(res.msg,{icon:2,time:5000});
+					layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 				}
 			}
-
 		});
 	});
-	
-	//导入
+
 	form.on('submit(import)', function(data){
-		data.field.csrf_token = TOKEN;
 		var i = layer.load(2,{shade: [0.5,'#fff']});
 		var formData = new FormData(document.getElementById("import_table"));
+		formData.set('csrf_token', TOKEN);
 		$.ajax({
 			url: '/'+ADMIN_DIR+'/productscard/importajax',
 			type: 'POST',
 			dataType: 'json',
-			data:formData,
+			data: formData,
 			processData: false,
-            contentType: false,
+            contentType: false
 		})
 		.done(function(res) {
 			if (res.code == '1') {
@@ -65,6 +66,7 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 					content: '导入成功',
 					btn: ['确定'],
 					yes: function(index, layero){
+						layer.close(index);
 					    location.reload();
 					},
 					cancel: function(){
@@ -72,7 +74,7 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 					}
 				});
 			} else {
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 			}
 		})
 		.fail(function() {
@@ -81,15 +83,14 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 		.always(function() {
 			layer.close(i);
 		});
-		return false; //阻止表单跳转。如果需要表单跳转，去掉这段即可。
+		return false;
 	});
-	
-	//导出
+
 	form.on('submit(download)', function(data){
-		data.field.csrf_token = TOKEN;
-		var i = layer.load(2,{shade: [0.5,'#fff']});
-		$('#download_form').submit();
-		layer.close(i);
+		var $form = $('#download_form');
+		$form.find('input[name="csrf_token"]').val(TOKEN);
+		$form[0].submit();
+		return false;
 	});
 
 	table.render({
@@ -103,8 +104,8 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 			{field: 'name', title: '商品名'},
 			{field: 'card', title: '卡密'},
 			{field: 'addtime', title: '添加时间', width:200, templet: '#addtime',align:'center'},
-			{field: 'oid', title: '状态', width:100, templet: '#status',align:'center'},
-			{field: 'opt', title: '操作', width:100, toolbar: '#opt',align:'center'},
+			{field: 'active', title: '状态', width:100, templet: '#status',align:'center'},
+			{field: 'opt', title: '操作', width:100, templet: '#opt',align:'center'}
 		]]
 	});
 
@@ -116,55 +117,56 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 			ids.push(data[i].id);
 		}
 		if(ids.length>0){
-			layer.confirm('确认删除选中卡密吗？', function(index) {
+			layer.confirm('确认删除选中卡密吗？仅未使用卡密可删除', function(index) {
+				layer.close(index);
 				var param = {'ids': ids};
 				$.ajax({
-					url: '/'+ADMIN_DIR+'/productscard/delete',//请求的url地址
-					dataType: 'json',//返回的格式为json
-					data: {'id': JSON.stringify(param),'csrf_token':TOKEN},//参数值
+					url: '/'+ADMIN_DIR+'/productscard/delete',
+					dataType: 'json',
+					data: {'id': JSON.stringify(param),'csrf_token':TOKEN},
 					type: "POST"
 				})
-				.done(function (data) {
-				if (data.code == 1) {
-					layer.msg(data.msg, {icon: 1});
-					location.reload();
-				} else {
-					layer.msg(data.msg, {icon: 2});
+				.done(function (res) {
+					if (res.code == 1) {
+						layer.msg(escapeHtml(res.msg), {icon: 1}, function(){ location.reload(); });
+					} else {
+						layer.msg(escapeHtml(res.msg), {icon: 2});
 					}
-				})
-			})
+				});
+			});
 		}else{
 			layer.msg('请选中需要删除的卡密',{icon: 2});
 		}
 	});
+
      $('#deleteempty').on('click',function () {
 		layer.confirm('确认清空所有已删除的卡密吗？', function(index) {
+			layer.close(index);
 			$.ajax({
-				url: '/'+ADMIN_DIR+'/productscard/deleteempty',//请求的url地址
-				dataType: 'json',//返回的格式为json
-				data: {'method': "empty",'csrf_token':TOKEN},//参数值
+				url: '/'+ADMIN_DIR+'/productscard/deleteempty',
+				dataType: 'json',
+				data: {'method': "empty",'csrf_token':TOKEN},
 				type: "POST"
 			})
-			.done(function (data) {
-			if (data.code == 1) {
-				layer.msg(data.msg, {icon: 1});
-				location.reload();
-			} else {
-				layer.msg(data.msg, {icon: 2});
+			.done(function (res) {
+				if (res.code == 1) {
+					layer.msg(escapeHtml(res.msg), {icon: 1}, function(){ location.reload(); });
+				} else {
+					layer.msg(escapeHtml(res.msg), {icon: 2});
 				}
-			})
-		})
-	}); 
-	
+			});
+		});
+	});
+
     form.on('submit(repair)', function(data){
 		data.field.csrf_token = TOKEN;
 		data.field.method = 'repair';
 		var i = layer.load(2,{shade: [0.5,'#fff']});
 			$.ajax({
-				url: '/'+ADMIN_DIR+'/productscard/repairajax/',
+				url: '/'+ADMIN_DIR+'/productscard/repairajax',
 				type: 'POST',
 				dataType: 'json',
-				data: data.field,
+				data: data.field
 			})
 			.done(function(res) {
 				if (res.code == '1') {
@@ -172,20 +174,21 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 						type: 1
 						,title: '修复数据'
 						,offset: 'auto'
-						,id: 'layerPayone' //防止重复弹出
-						,content: '<div style="padding: 20px 100px;">'+res.msg+'</div>'
+						,id: 'layerPayone'
+						,content: '<div style="padding: 20px 100px;">'+escapeHtml(res.msg)+'</div>'
 						,btn: '关闭'
-						,btnAlign: 'c' //按钮居中
-						,shade: 0.8 //不显示遮罩
-						,yes: function(){
+						,btnAlign: 'c'
+						,shade: 0.8
+						,yes: function(index){
+							layer.close(index);
 							location.reload();
 						}
-						,cancel: function(){ 
+						,cancel: function(){
 							location.reload();
-						} 
+						}
 					});
 				} else {
-					layer.msg(res.msg,{icon:2,time:5000});
+					layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 				}
 			})
 			.fail(function() {
@@ -195,9 +198,9 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 				layer.close(i);
 			});
 
-			return false; //阻止表单跳转。如果需要表单跳转，去掉这段即可。
-    });	
-	//添加
+			return false;
+    });
+
 	form.on('submit(add)', function(data){
 		data.field.csrf_token = TOKEN;
 		var i = layer.load(2,{shade: [0.5,'#fff']});
@@ -205,15 +208,16 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 			url: '/'+ADMIN_DIR+'/productscard/addajax',
 			type: 'POST',
 			dataType: 'json',
-			data: data.field,
+			data: data.field
 		})
 		.done(function(res) {
 			if (res.code == '1') {
 				layer.open({
 					title: '提示',
-					content: '新增成功',
+					content: escapeHtml(res.msg || '新增成功'),
 					btn: ['确定'],
 					yes: function(index, layero){
+						layer.close(index);
 					    location.reload();
 					},
 					cancel: function(){
@@ -221,7 +225,7 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 					}
 				});
 			} else {
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 			}
 		})
 		.fail(function() {
@@ -231,10 +235,9 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 			layer.close(i);
 		});
 
-		return false; //阻止表单跳转。如果需要表单跳转，去掉这段即可。
+		return false;
 	});
 
-	//批量添加
 	form.on('submit(addplus)', function(data){
 		data.field.csrf_token = TOKEN;
 		var i = layer.load(2,{shade: [0.5,'#fff']});
@@ -242,15 +245,16 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 			url: '/'+ADMIN_DIR+'/productscard/addajax',
 			type: 'POST',
 			dataType: 'json',
-			data: data.field,
+			data: data.field
 		})
 		.done(function(res) {
 			if (res.code == '1') {
 				layer.open({
 					title: '提示',
-					content: '新增成功',
+					content: escapeHtml(res.msg || '新增成功'),
 					btn: ['确定'],
 					yes: function(index, layero){
+						layer.close(index);
 					    location.reload();
 					},
 					cancel: function(){
@@ -258,7 +262,7 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 					}
 				});
 			} else {
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 			}
 		})
 		.fail(function() {
@@ -268,7 +272,7 @@ layui.define(['layer', 'table', 'form','upload'], function(exports){
 			layer.close(i);
 		});
 
-		return false; //阻止表单跳转。如果需要表单跳转，去掉这段即可。
+		return false;
 	});
     form.on('submit(search)', function(data){
         table.reload('table', {

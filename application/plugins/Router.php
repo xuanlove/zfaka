@@ -19,9 +19,17 @@ class RouterPlugin extends Yaf\Plugin_Abstract
             $uri = $request->getRequestUri();
             $uriInfo = explode('/', $uri);
 			if(isset($uriInfo[1]) AND strlen($uriInfo[1])>0){
-				//通过地址解析出来的module
+				//通过地址解析出来的module（大小写不敏感匹配真实注册的模块名，兼容自定义大小写混合的后台目录名）
 				$module = ucfirst(strtolower($uriInfo[1]));
-				if (!in_array($module, $modules)) {
+				$matchedModule = false;
+				foreach ($modules as $registeredModule) {
+					if (strcasecmp((string)$registeredModule, (string)$uriInfo[1]) === 0) {
+						$module = $registeredModule;
+						$matchedModule = true;
+						break;
+					}
+				}
+				if (!$matchedModule) {
 					//如果地址中不在模块中时，系统自动处理为Index
 					if ($request->module) {
 						$module = strtolower($request->module);

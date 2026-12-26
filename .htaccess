@@ -1,0 +1,9 @@
+# ZFAKA 对外站点根目录必须设置为 public/。
+# 为防止误将项目根目录作为 Web 根目录导致源码、配置与 SQL 泄露，此处默认拒绝一切外部访问。
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order Allow,Deny
+    Deny from all
+</IfModule>

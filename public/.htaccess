@@ -1,0 +1,26 @@
+<IfModule mod_autoindex.c>
+    Options -Indexes
+</IfModule>
+
+# 拒绝访问敏感后缀文件
+<FilesMatch "\.(ini|log|sql|lock)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order Allow,Deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# 禁止访问隐藏文件（如 .htaccess）
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    RewriteRule (^|/)\. - [F,L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
