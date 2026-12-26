@@ -19,51 +19,80 @@
  */
 if ( ! function_exists('createThumb')){
 	function createThumb($source, $destination, $saveName, $targetWidth, $targetHeight){
-		// Get image size
-		$originalSize = getimagesize($source);
+		if (!is_string($source) || !is_file($source) || !is_string($destination) || $destination === '') {
+			return 'Invalid source image !';
+		}
+		$targetWidth = (int)$targetWidth;
+		$targetHeight = (int)$targetHeight;
+		if ($targetWidth <= 0 || $targetHeight <= 0) {
+			return 'Invalid target size !';
+		}
+
+		$originalSize = @getimagesize($source);
+		if (!is_array($originalSize) || !isset($originalSize[0]) || !isset($originalSize[1]) || $originalSize[0] <= 0 || $originalSize[1] <= 0) {
+			return 'Invalid source image !';
+		}
 		
-		// Set thumb image size
 		$targetSize = setWidthHeight($originalSize[0], $originalSize[1], $targetWidth, $targetHeight);
+		if (!is_array($targetSize) || $targetSize[0] <= 0 || $targetSize[1] <= 0) {
+			return 'Invalid target size !';
+		}
 		
-		// Get image extension
-		$ext = getExtension($source);
-		
-		// Determine source image type
-		if($ext == 'gif'){
-			$src = imagecreatefromgif($source);
-		}elseif($ext == 'png'){
-			$src = imagecreatefrompng($source);
-		}elseif ($ext == 'jpg' || $ext == 'jpeg'){
-			$src = imagecreatefromjpeg($source);
+		$ext = strtolower(getExtension($source));
+		if ($ext === 'jpg' || $ext === 'jpeg') {
+			$src = @imagecreatefromjpeg($source);
+		} elseif ($ext == 'gif'){
+			$src = @imagecreatefromgif($source);
+		}elseif ($ext == 'png'){
+			$src = @imagecreatefrompng($source);
 		}else{
 			return 'Unknow image type !';
 		}
+		if ($src === false) {
+			return 'Unknow image type !';
+		}
+
+		$dst = @imagecreatetruecolor($targetSize[0], $targetSize[1]);
+		if ($dst === false) {
+			if (PHP_VERSION_ID < 80500) {
+				@imagedestroy($src);
+			}
+			return 'Fail to create thumb !';
+		}
+
+		if ($ext === 'png' || $ext === 'gif') {
+			imagealphablending($dst, false);
+			imagesavealpha($dst, true);
+		}
+		imagecopyresampled($dst, $src, 0, 0, 0, 0, $targetSize[0], $targetSize[1], (int)$originalSize[0], (int)$originalSize[1]);
 		
-		// Copy image
-		$dst = imagecreatetruecolor($targetSize[0], $targetSize[1]);
-		imagecopyresampled($dst, $src, 0, 0, 0, 0, $targetSize[0], $targetSize[1],$originalSize[0], $originalSize[1]);    
-		
-		if(!file_exists($destination)){
-			if(!createRDir($destination)){
+		if (!file_exists($destination)) {
+			if (!createRDir($destination)) {
+				if (PHP_VERSION_ID < 80500) {
+					@imagedestroy($dst);
+					@imagedestroy($src);
+				}
 				return 'Unabled to create destination folder !';
 			}
 		}
 		
-		// destination + fileName
-		$thumbName = $destination.'/'.$saveName.'.'.$ext;
+		$thumbName = rtrim($destination, '/\\') . '/' . $saveName . '.' . $ext;
 		
-		if($ext == 'gif'){
-			imagegif($dst, $thumbName);
-		}else if($ext == 'png'){
-			imagepng($dst, $thumbName);
-		}else if($ext == 'jpg' || $ext == 'jpeg'){
-			imagejpeg($dst, $thumbName, 100);
-		}else{
+		if ($ext == 'gif') {
+			$saved = @imagegif($dst, $thumbName);
+		} else if ($ext == 'png') {
+			$saved = @imagepng($dst, $thumbName);
+		} else {
+			$saved = @imagejpeg($dst, $thumbName, 100);
+		}
+
+		if (PHP_VERSION_ID < 80500) {
+			@imagedestroy($dst);
+			@imagedestroy($src);
+		}
+		if (!$saved) {
 			return 'Fail to create thumb !';
 		}
-		
-		imagedestroy($dst);
-		imagedestroy($src);
 		return $thumbName;
 	}
 }
@@ -73,46 +102,17 @@ if ( ! function_exists('createThumb')){
 	 */
 if ( ! function_exists('setWidthHeight')){
 	function setWidthHeight($width, $height, $maxWidth, $maxHeight) {
-		if($width > $height){
-			if($width > $maxWidth){
-				$difinwidth = $width/$maxWidth;
-				$height = intval($height/$difinwidth);
-				$width  = $maxWidth;
-				
-				if($height > $maxHeight){
-					$difinheight = $height/$maxHeight;
-					$width  = intval($width/$difinheight);
-					$height = $maxHeight;
-				}
-			}else{
-				if($height > $maxHeight){
-					$difinheight = $height/$maxHeight;
-					$width  = intval($width/$difinheight);
-					$height = $maxHeight;
-				}
-			}
-		}else{
-			if($height > $maxHeight){
-				$difinheight = $height/$maxHeight;
-				$width  = intval($width/$difinheight);
-				$height = $maxHeight;
-				
-				if($width > $maxWidth){
-					$difinwidth = $width/$maxWidth;
-					$height = intval($height/$difinwidth);
-					$width  = $maxWidth;
-				}
-			}else{
-				if($width > $maxWidth){
-					$difinwidth = $width/$maxWidth;
-					$height = intval($height/$difinwidth);
-					$width  = $maxWidth;
-				}
-			}
+		$width = (int)$width;
+		$height = (int)$height;
+		$maxWidth = (int)$maxWidth;
+		$maxHeight = (int)$maxHeight;
+		if ($width <= 0 || $height <= 0 || $maxWidth <= 0 || $maxHeight <= 0) {
+			return array(0, 0);
 		}
-		
-		$final = array($width, $height);
-		return $final;
+		$scale = min($maxWidth / $width, $maxHeight / $height, 1.0);
+		$newWidth = (int)round($width * $scale);
+		$newHeight = (int)round($height * $scale);
+		return array(max(1, $newWidth), max(1, $newHeight));
 	}
 }
 
@@ -126,70 +126,128 @@ if ( ! function_exists('setWidthHeight')){
 	 */
 if ( ! function_exists('addWatermark')){
 	function addWatermark($source, $destination, $watermarkPath){
-		list($owidth,$oheight) = getimagesize($source);
+		if (!is_string($source) || !is_file($source) || !is_string($watermarkPath) || !is_file($watermarkPath)) {
+			return false;
+		}
+		$osize = @getimagesize($source);
+		$wsize = @getimagesize($watermarkPath);
+		if (!is_array($osize) || !is_array($wsize) || $osize[0] <= 0 || $osize[1] <= 0 || $wsize[0] <= 0 || $wsize[1] <= 0) {
+			return false;
+		}
+		$owidth = (int)$osize[0];
+		$oheight = (int)$osize[1];
 		$width = $height = 300;
-		$im = imagecreatetruecolor($width, $height);
-		$img_src = imagecreatefromjpeg($source);
+		$im = @imagecreatetruecolor($width, $height);
+		if ($im === false) {
+			return false;
+		}
+		$img_src = @imagecreatefromjpeg($source);
+		$watermark = @imagecreatefrompng($watermarkPath);
+		if ($img_src === false || $watermark === false) {
+			if (PHP_VERSION_ID < 80500) {
+				@imagedestroy($im);
+				if ($img_src !== false) @imagedestroy($img_src);
+				if ($watermark !== false) @imagedestroy($watermark);
+			}
+			return false;
+		}
 		imagecopyresampled($im, $img_src, 0, 0, 0, 0, $width, $height, $owidth, $oheight);
-		$watermark = imagecreatefrompng($watermarkPath);
-		list($w_width, $w_height) = getimagesize($watermarkPath);
-		$pos_x = $width - $w_width;
-		$pos_y = $height - $w_height;
+		$w_width = (int)$wsize[0];
+		$w_height = (int)$wsize[1];
+		$pos_x = max(0, $width - $w_width);
+		$pos_y = max(0, $height - $w_height);
 		imagecopy($im, $watermark, $pos_x, $pos_y, 0, 0, $w_width, $w_height);
-		imagejpeg($im, $destination, 100);
-		imagedestroy($im);
+		$ok = @imagejpeg($im, $destination, 100);
+		if (PHP_VERSION_ID < 80500) {
+			@imagedestroy($im);
+			@imagedestroy($img_src);
+			@imagedestroy($watermark);
+		}
+		return (bool)$ok;
 	}
 }
 
 if ( ! function_exists('ImageToJPG')){
-	function ImageToJPG($srcFile,$dstFile,$towidth,$toheight) 
+	function ImageToJPG($srcFile, $dstFile, $towidth, $toheight) 
 	{ 
-		$quality=80; 
-		$data = @GetImageSize($srcFile); 
-		switch ($data['2']) 
+		if (!is_string($srcFile) || !is_file($srcFile)) {
+			return false;
+		}
+		$quality = 80; 
+		$towidth = (int)$towidth;
+		$toheight = (int)$toheight;
+		if ($towidth <= 0 || $toheight <= 0) {
+			return false;
+		}
+		$data = @getimagesize($srcFile);
+		if (!is_array($data) || !isset($data[2])) {
+			return false;
+		}
+
+		$im = false;
+		switch ($data[2]) 
 		{ 
+			case IMAGETYPE_GIF: 
+				$im = @imagecreatefromgif($srcFile);
+				break; 
+			case IMAGETYPE_JPEG: 
+				$im = @imagecreatefromjpeg($srcFile);
+				break; 
+			case IMAGETYPE_PNG:
+				$im = @imagecreatefrompng($srcFile);
+				break; 
+			default:
+				if (defined('IMAGETYPE_BMP') && $data[2] === IMAGETYPE_BMP && function_exists('imagecreatefrombmp')) {
+					$im = @imagecreatefrombmp($srcFile);
+				}
+				break;
+		}
+		if ($im === false) {
+			return false;
+		}
 
-		case 1: 
+		$srcW = @imagesx($im);
+		$srcH = @imagesy($im);
+		if (!$srcW || !$srcH || $srcW <= 0 || $srcH <= 0) {
+			if (PHP_VERSION_ID < 80500) {
+				@imagedestroy($im);
+			}
+			return false;
+		}
+		$dstX = $towidth;
+		$dstY = $toheight;
 
-		$im = imagecreatefromgif($srcFile); 
-		break; 
-		case 2: 
+		$ni = @imagecreatetruecolor($dstX, $dstY);
+		if ($ni === false) {
+			if (PHP_VERSION_ID < 80500) {
+				@imagedestroy($im);
+			}
+			return false;
+		}
 
-		$im = imagecreatefromjpeg($srcFile); 
-		break; 
-		case 3: 
-		$im = imagecreatefrompng($srcFile); 
-
-		break; 
-
-		case 6: 
-
-		$im = ImageCreateFromBMP( $srcFile ); 
-
-		break; 
-		} 
-
-		$srcW=@ImageSX($im); 
-		$srcH=@ImageSY($im); 
-		$dstX=$towidth; 
-		$dstY=$toheight; 
-
-		$ni=@imageCreateTrueColor($dstX,$dstY); 
-
-		@ImageCopyResampled($ni,$im,0,0,0,0,$dstX,$dstY,$srcW,$srcH); 
-		@ImageJpeg($ni,$dstFile,$quality); 
-		@imagedestroy($im); 
-		@imagedestroy($ni); 
-	} 
+		$ok = @imagecopyresampled($ni, $im, 0, 0, 0, 0, $dstX, $dstY, $srcW, $srcH) && @imagejpeg($ni, $dstFile, $quality);
+		if (PHP_VERSION_ID < 80500) {
+			@imagedestroy($im);
+			@imagedestroy($ni);
+		}
+		return (bool)$ok;
+	}
 }
 
 if ( ! function_exists('base64EncodeImage')){
 	function base64EncodeImage($image_file) {
-	  $base64_image = '';
-	  $image_info = getimagesize($image_file);
-	  $image_data = fread(fopen($image_file, 'r'), filesize($image_file));
-	  $base64_image = 'data:' . $image_info['mime'] . ';base64,' . chunk_split(base64_encode($image_data));
-	  return $base64_image;
+		if (!is_string($image_file) || !is_file($image_file)) {
+			return '';
+		}
+		$image_info = @getimagesize($image_file);
+		if (!is_array($image_info) || empty($image_info['mime'])) {
+			return '';
+		}
+		$image_data = @file_get_contents($image_file);
+		if (!is_string($image_data) || $image_data === '') {
+			return '';
+		}
+		return 'data:' . $image_info['mime'] . ';base64,' . chunk_split(base64_encode($image_data));
 	}
 }
 
@@ -204,49 +262,73 @@ if ( ! function_exists('base64EncodeImage')){
 if ( ! function_exists('image_center_crop')){
 	function image_center_crop($source, $width, $height, $target)
 	{
-		if (!file_exists($source)) return false;
-		/* 根据类型载入图像 */
+		if (!is_string($source) || !is_file($source) || !is_string($target) || $target === '') return false;
+		$target_w = (int)$width;
+		$target_h = (int)$height;
+		if ($target_w <= 0 || $target_h <= 0) return false;
+
+		$image = false;
 		switch (exif_imagetype($source)) {
 			case IMAGETYPE_JPEG:
-				$image = imagecreatefromjpeg($source);
+				$image = @imagecreatefromjpeg($source);
 				break;
 			case IMAGETYPE_PNG:
-				$image = imagecreatefrompng($source);
+				$image = @imagecreatefrompng($source);
 				break;
 			case IMAGETYPE_GIF:
-				$image = imagecreatefromgif($source);
+				$image = @imagecreatefromgif($source);
 				break;
 		}
-		if (!isset($image)) return false;
-		/* 获取图像尺寸信息 */
-		$target_w = $width;
-		$target_h = $height;
+		if ($image === false) return false;
+
 		$source_w = imagesx($image);
 		$source_h = imagesy($image);
-		/* 计算裁剪宽度和高度 */
-		$judge = (($source_w / $source_h) > ($target_w / $target_h));
-		$resize_w = $judge ? ($source_w * $target_h) / $source_h : $target_w;
-		$resize_h = !$judge ? ($source_h * $target_w) / $source_w : $target_h;
-		$start_x = $judge ? ($resize_w - $target_w) / 2 : 0;
-		$start_y = !$judge ? ($resize_h - $target_h) / 2 : 0;
-		/* 绘制居中缩放图像 */
-		$resize_img = imagecreatetruecolor($resize_w, $resize_h);
-		imagecopyresampled($resize_img, $image, 0, 0, 0, 0, $resize_w, $resize_h, $source_w, $source_h);
-		$target_img = imagecreatetruecolor($target_w, $target_h);
-		imagecopy($target_img, $resize_img, 0, 0, $start_x, $start_y, $resize_w, $resize_h);
-		/* 将图片保存至文件 */
-		if (!file_exists(dirname($target))) mkdir(dirname($target), 0777, true);
-		switch (exif_imagetype($source)) {
-			case IMAGETYPE_JPEG:
-				imagejpeg($target_img, $target);
-				break;
-			case IMAGETYPE_PNG:
-				imagepng($target_img, $target);
-				break;
-			case IMAGETYPE_GIF:
-				imagegif($target_img, $target);
-				break;
+		if ($source_w <= 0 || $source_h <= 0) {
+			if (PHP_VERSION_ID < 80500) {
+				@imagedestroy($image);
+			}
+			return false;
 		}
-		return boolval(file_exists($target));
+
+		$judge = (($source_w / $source_h) > ($target_w / $target_h));
+		$resize_w = (int)round($judge ? ($source_w * $target_h) / $source_h : $target_w);
+		$resize_h = (int)round($judge ? $target_h : ($source_h * $target_w) / $source_w);
+		$resize_w = max(1, $resize_w);
+		$resize_h = max(1, $resize_h);
+		$start_x = (int)round($judge ? ($resize_w - $target_w) / 2 : 0);
+		$start_y = (int)round(!$judge ? ($resize_h - $target_h) / 2 : 0);
+
+		$resize_img = @imagecreatetruecolor($resize_w, $resize_h);
+		$target_img = @imagecreatetruecolor($target_w, $target_h);
+		if ($resize_img === false || $target_img === false) {
+			if (PHP_VERSION_ID < 80500) {
+				if ($resize_img !== false) @imagedestroy($resize_img);
+				if ($target_img !== false) @imagedestroy($target_img);
+				@imagedestroy($image);
+			}
+			return false;
+		}
+
+		imagecopyresampled($resize_img, $image, 0, 0, 0, 0, $resize_w, $resize_h, $source_w, $source_h);
+		imagecopy($target_img, $resize_img, 0, 0, $start_x, $start_y, $resize_w, $resize_h);
+
+		if (!file_exists(dirname($target))) {
+			@mkdir(dirname($target), 0755, true);
+		}
+		$type = exif_imagetype($source);
+		if ($type === IMAGETYPE_JPEG) {
+			$saved = @imagejpeg($target_img, $target);
+		} elseif ($type === IMAGETYPE_PNG) {
+			$saved = @imagepng($target_img, $target);
+		} else {
+			$saved = @imagegif($target_img, $target);
+		}
+
+		if (PHP_VERSION_ID < 80500) {
+			@imagedestroy($resize_img);
+			@imagedestroy($target_img);
+			@imagedestroy($image);
+		}
+		return (bool)$saved && is_file($target);
 	}
 }

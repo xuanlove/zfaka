@@ -81,6 +81,10 @@ if (!function_exists('check_in')){
 	    if(!is_array($arr)){
 	     	return null;
 	    }
+		if(!is_string($text)){
+			$text = is_scalar($text) ? (string)$text : '';
+		}
+		$result = '';
 	    foreach($arr as $key){
 			if(strstr($text, $key) != ''){
 				$result = $key;
@@ -106,7 +110,10 @@ if (!function_exists('arraySave')){
 		if (!$arrayName) {
 		   $data = "<?php\n return " .$data.";\n?>";
 		} else {
-		   $data = "<?php\n " .$arrayName . "=" .$data . ";\n?>";
+			if (!is_string($arrayName) || !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $arrayName)) {
+				return false;
+			}
+		   $data = "<?php\n$" .$arrayName . "=" .$data . ";\n?>";
 		}
 		return file_put_contents($file, $data);
 	}
@@ -120,13 +127,14 @@ if (!function_exists('arraySave')){
 */
 if (!function_exists('unique_arr')){
 	function unique_arr($array2D, $stkeep = false, $ndformat = true) {
-		if($stkeep){    //一级数组键可以为非数字
-			$stArr = array_keys($array2D);
+		$output = array();
+		$temp = array();
+		if (!is_array($array2D) || empty($array2D)) {
+			return $output;
 		}
-		
-		if($ndformat){   //二级数组键必须相同
-			$ndArr = array_keys(end($array2D));
-		}
+		$stArr = array_keys($array2D);
+		$firstRow = reset($array2D);
+		$ndArr = is_array($firstRow) ? array_keys($firstRow) : array();
 		
 		foreach ($array2D as $v){  //降维
 			$v = join(',', $v);

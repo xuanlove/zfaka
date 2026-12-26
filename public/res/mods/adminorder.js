@@ -4,6 +4,11 @@ layui.define(['layer', 'table', 'form'], function(exports){
 	var table = layui.table;
 	var form = layui.form;
 
+	function escapeHtml(str) {
+		return String(str == null ? '' : str).replace(/[&<>"']/g, function(s) {
+			return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s];
+		});
+	}
 
 	table.render({
 		elem: '#table',
@@ -20,7 +25,7 @@ layui.define(['layer', 'table', 'form'], function(exports){
 			{field: 'status', title: '状态', width:80, templet: '#status',align:'center'},
 			{field: 'paymoney', title: '支付金额',width:80},
 			{field: 'number', title: '数量',width:80},
-			{field: 'opt', title: '操作', templet: '#opt',align:'center',fixed: 'right', width: 160},
+			{field: 'opt', title: '操作', templet: '#opt',align:'center',fixed: 'right', width: 160}
 		]]
 	});
     $('#deleteALL').on('click',function () {
@@ -32,34 +37,35 @@ layui.define(['layer', 'table', 'form'], function(exports){
 		}
 		if(ids.length>0){
 			layer.confirm('确认删除选中订单吗？', function(index) {
+				layer.close(index);
 				var param = {'ids': ids};
 				$.ajax({
-					url: '/'+ADMIN_DIR+'/order/delete',//请求的url地址
-					dataType: 'json',//返回的格式为json
-					data: {'id': JSON.stringify(param),'csrf_token':TOKEN},//参数值
+					url: '/'+ADMIN_DIR+'/order/delete',
+					dataType: 'json',
+					data: {'id': JSON.stringify(param),'csrf_token':TOKEN},
 					type: "POST"
 				})
-				.done(function (data) {
-				if (data.code == 1) {
-					layer.msg(data.msg, {icon: 1});
-					location.reload();
-				} else {
-					layer.msg(data.msg, {icon: 2});
+				.done(function (res) {
+					if (res.code == 1) {
+						layer.msg(escapeHtml(res.msg), {icon: 1}, function(){ location.reload(); });
+					} else {
+						layer.msg(escapeHtml(res.msg), {icon: 2});
 					}
-				})
-			})
+				});
+			});
 		}else{
 			layer.msg('请选中需要删除的订单',{icon: 2});
 		}
 	});
+
 	form.on('submit(order-pay-button)', function(data){
 		data.field.csrf_token = TOKEN;
 		var i = layer.load(2,{shade: [0.5,'#fff']});
 		$.ajax({
-			url: '/'+ADMIN_DIR+'/order/payajax/',
+			url: '/'+ADMIN_DIR+'/order/payajax',
 			type: 'POST',
 			dataType: 'json',
-			data: data.field,
+			data: data.field
 		})
 		.done(function(res) {
 			if (res.code == '1') {
@@ -68,14 +74,15 @@ layui.define(['layer', 'table', 'form'], function(exports){
 					content: '确认支付成功',
 					btn: ['确定'],
 					yes: function(index, layero){
-					    location.href = '/'+ADMIN_DIR+'/order/view/?id='+data.field.id;
+						layer.close(index);
+					    location.href = '/'+ADMIN_DIR+'/order/view/?id='+encodeURIComponent(data.field.id);
 					},
-					cancel: function(){ 
+					cancel: function(){
 					    location.reload();
 					}
 				});
 			} else {
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 			}
 		})
 		.fail(function() {
@@ -85,17 +92,17 @@ layui.define(['layer', 'table', 'form'], function(exports){
 			layer.close(i);
 		});
 
-		return false; //阻止表单跳转。如果需要表单跳转，去掉这段即可。
+		return false;
 	});
-	
+
 	form.on('submit(order-send-button)', function(data){
 		data.field.csrf_token = TOKEN;
 		var i = layer.load(2,{shade: [0.5,'#fff']});
 		$.ajax({
-			url: '/'+ADMIN_DIR+'/order/sendajax/',
+			url: '/'+ADMIN_DIR+'/order/sendajax',
 			type: 'POST',
 			dataType: 'json',
-			data: data.field,
+			data: data.field
 		})
 		.done(function(res) {
 			if (res.code == '1') {
@@ -104,14 +111,15 @@ layui.define(['layer', 'table', 'form'], function(exports){
 					content: '手工发货成功',
 					btn: ['确定'],
 					yes: function(index, layero){
-					    location.href = '/'+ADMIN_DIR+'/order/view/?id='+data.field.id;
+						layer.close(index);
+					    location.href = '/'+ADMIN_DIR+'/order/view/?id='+encodeURIComponent(data.field.id);
 					},
-					cancel: function(){ 
+					cancel: function(){
 					    location.reload();
 					}
 				});
 			} else {
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 			}
 		})
 		.fail(function() {
@@ -121,9 +129,9 @@ layui.define(['layer', 'table', 'form'], function(exports){
 			layer.close(i);
 		});
 
-		return false; //阻止表单跳转。如果需要表单跳转，去掉这段即可。
+		return false;
 	});
-	
+
     form.on('submit(search)', function(data){
         table.reload('table', {
             url: '/'+ADMIN_DIR+'/order/ajax',
@@ -132,6 +140,5 @@ layui.define(['layer', 'table', 'form'], function(exports){
         return false;
     });
 
-	
 	exports('adminorder',null)
 });

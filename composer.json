@@ -1,8 +1,8 @@
 {
     "require": {
-        "riverslei/payment": "*",
-		"aferrandini/phpqrcode": "1.0.1",
-		"magicalex/write-ini-file": "1.2.*",
-		"paypal/paypal-checkout-sdk":"*"
+        "riverslei/payment": "4.1.7",
+        "aferrandini/phpqrcode": "1.0.1",
+        "magicalex/write-ini-file": "1.2.4",
+        "paypal/paypal-checkout-sdk": "1.0.0"
     }
 }

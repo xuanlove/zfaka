@@ -12,8 +12,8 @@
     <link rel="stylesheet" href="/res/layui/css/layui.css">
     <link rel="stylesheet" href="/res/css/admin/login.css">
     <script>
-    var TOKEN = "<?php echo $csrf_token;?>";
-	var ADMIN_DIR = "<?php echo ADMIN_DIR;?>";
+    var TOKEN = <?php echo json_encode((string)$csrf_token, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);?>;
+	var ADMIN_DIR = <?php echo json_encode((string)ADMIN_DIR, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);?>;
     if (self != top) {
         top.location = self.location;
     }
@@ -23,7 +23,7 @@
 <body>
     <!--登录背景-->
     <div class="video_mask">
-        <img src="/res/images/admin/bg<?php echo rand(1,10);?>.jpg">
+        <img src="/res/images/admin/bg<?php echo h(rand(1,10));?>.jpg">
     </div>
     <div class="login">
         <h1>登录</h1>
@@ -49,7 +49,7 @@
 <script src="/res/layui/layui.js"></script>
 <script>
 layui.config({
-    version: "<?php echo VERSION;?>",
+    version: "<?php echo h(VERSION);?>",
     base: '/res/mods/'
 }).use('common');
 layui.use('element', function() {

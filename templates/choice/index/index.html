@@ -1,8 +1,8 @@
-<?php include '../templates/choice/common/header.html';?>
+<?php include __DIR__ . '/../common/header.html'; ?>
 <div class="layui-container fly-marginTop fly-user-main">
     <div class="layui-row">
 		<!-- 公告-->
-		<?php if(isset($config['notice']) AND $config['notice']):?>
+		<?php if (!empty($config['notice'])): ?>
 		<blockquote class="layui-elem-quote layui-text" style="background-color: #ffffff;">
 			<i class="layui-icon layui-icon-speaker"></i><?php echo $config['notice'];?>
 		</blockquote>
@@ -23,9 +23,9 @@
 										<?php if(!empty($products_type)):?>
 										<?php foreach($products_type AS $type):?>
 											<?php if(isset($type['password'])):?>
-											<option value="<?php echo $type['id'];?>" data-type="<?php if(strlen($type['password'])>0):?>1<?php else:?>0<?php endif;?>"><?php echo $type['name'];?></option>
+											<option value="<?php echo h($type['id']); ?>" data-type="<?php if (strlen((string)$type['password']) > 0): ?>1<?php else:?>0<?php endif;?>"><?php echo h($type['name']); ?></option>
 											<?php else:?>
-											<option value="<?php echo $type['id'];?>" data-type="0"><?php echo $type['name'];?></option>
+											<option value="<?php echo h($type['id']); ?>" data-type="0"><?php echo h($type['name']); ?></option>
 											<?php endif;?>
 										<?php endforeach;?>
 										<?php endif;?>
@@ -77,7 +77,7 @@
 							<div class="layui-form-item">
 								<label class="layui-form-label">邮箱账户</label>
 								<div class="layui-input-block">
-									<input type="text" name="email" id="email" value="<?php echo $uinfo['email'];?>" readonly class="layui-input">
+									<input type="text" name="email" id="email" value="<?php echo h(isset($uinfo['email']) ? $uinfo['email'] : ''); ?>" readonly class="layui-input">
 								</div>
 							</div>
 							<?php else:?>
@@ -102,14 +102,14 @@
 							<div class="layui-form-item">
 								<label class="layui-form-label">查询密码</label>
 								<div class="layui-input-block">
-									<input type="text" name="chapwd" id="chapwd" class="layui-input" required lay-verify="required|chapwd" placeholder="将作为自助查询订单重要依据">
+									<input type="text" name="chapwd" id="chapwd" class="layui-input" required maxlength="50" lay-verify="required|chapwd" placeholder="将作为自助查询订单重要依据">
 								</div>
 							</div>
 							<?php endif;?>
 						</div>	
                         <div class="layui-form-item">
                             <div class="layui-input-block">
-								<input type="hidden" name="limitorderqty" id="limitorderqty" value="<?php echo $config['limitorderqty'];?>">
+								<input type="hidden" name="limitorderqty" id="limitorderqty" value="<?php echo h(isset($config['limitorderqty']) ? $config['limitorderqty'] : 0); ?>">
 								<input type="hidden" name="stockcontrol" id="stockcontrol" value="0">
                                 <button class="layui-btn" id="buy" disabled="disabled" lay-submit lay-filter="buy">立即提交</button>
                                 <button type="reset" class="layui-btn layui-btn-primary">重置</button>
@@ -123,17 +123,17 @@
             <div class="layui-card">
                 <div class="layui-card-header">商品详情</div>
                 <div class="layui-card-body" id="prodcut_description">
-				<?php if(isset($config['ad'])):?><?php echo $config['ad'];?><?php endif;?>
+				<?php if (!empty($config['ad'])) { echo $config['ad']; } ?>
                 </div>
             </div>
         </div>
     </div>
 </div>
-<div id="layerad" style="display: none;"><?php echo $config['layerad'];?></div>
+<div id="layerad" style="display: none;"><?php if (isset($config['layerad'])) { echo $config['layerad']; } ?></div>
 <!--引入公共底文件-->
-<?php include '../templates/choice/common/footer.html';?>
+<?php include __DIR__ . '/../common/footer.html'; ?>
 <!--首页广告-->
 <script>
-layui.use('product');
 var PIFA = "";
+layui.use('product');
 </script>

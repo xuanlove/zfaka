@@ -5,11 +5,17 @@ layui.define(['layer', 'table', 'form','layedit','upload'], function(exports){
 	var form = layui.form;
 	var layedit = layui.layedit;
 	var upload = layui.upload;
-	
+
+	function escapeHtml(str) {
+		return String(str == null ? '' : str).replace(/[&<>"']/g, function(s) {
+			return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s];
+		});
+	}
+
 	var edit_description=layedit.build('description',{
 		tool: ['strong','italic','underline','|','del','left','center','right','link','unlink','face']
-	});	 //建立编辑器
-		
+	});
+
 	table.render({
 		elem: '#table',
 		url: '/'+ADMIN_DIR+'/products/ajax',
@@ -24,7 +30,7 @@ layui.define(['layer', 'table', 'form','layedit','upload'], function(exports){
 			{field: 'auto', title: '发货模式', width:100, templet: '#auto',align:'center'},
 			{field: 'active', title: '是否销售', width:100, templet: '#active',align:'center'},
 			{field: 'pifa', title: '批发', width:80,templet: '#pifa',align:'center'},
-			{field: 'opt', title: '操作', width:120, templet: '#opt',align:'center'},
+			{field: 'opt', title: '操作', width:120, templet: '#opt',align:'center'}
 		]]
 	});
 
@@ -37,17 +43,16 @@ layui.define(['layer', 'table', 'form','layedit','upload'], function(exports){
 			$('#qty').val('0');
 			$("#qty").attr("disabled","true");
 		}
-	});  
-	
+	});
+
 	form.on('radio(auto)', function(data){
 		if(data.value=='1'){
 			$('#addonsinput').hide();
 		}else{
 			$('#addonsinput').show();
 		}
-	});  
-	
-	//更新库存
+	});
+
 	$("#products_form").on("click","#updateQty",function(event){
 		event.preventDefault();
 		var pid = $("#pid").val();
@@ -64,21 +69,21 @@ layui.define(['layer', 'table', 'form','layedit','upload'], function(exports){
 						content: '更新成功',
 						btn: ['确定'],
 						yes: function(index, layero){
+							layer.close(index);
 							location.reload();
 						},
-						cancel: function(){ 
+						cancel: function(){
 							location.reload();
 						}
 					});
                 } else {
-					layer.msg(res.msg,{icon:2,time:5000});
+					layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
                 }
                 return;
             }
         });
 	});
-	
-	//修改
+
 	form.on('submit(edit)', function(data){
 		layedit.sync(edit_description);
 		data.field.csrf_token = TOKEN;
@@ -88,7 +93,7 @@ layui.define(['layer', 'table', 'form','layedit','upload'], function(exports){
 			url: '/'+ADMIN_DIR+'/products/editajax',
 			type: 'POST',
 			dataType: 'json',
-			data: data.field,
+			data: data.field
 		})
 		.done(function(res) {
 			if (res.code == '1') {
@@ -97,14 +102,15 @@ layui.define(['layer', 'table', 'form','layedit','upload'], function(exports){
 					content: '修改成功',
 					btn: ['确定'],
 					yes: function(index, layero){
+						layer.close(index);
 					    location.reload();
 					},
-					cancel: function(){ 
+					cancel: function(){
 					    location.reload();
 					}
 				});
 			} else {
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 			}
 		})
 		.fail(function() {
@@ -114,9 +120,9 @@ layui.define(['layer', 'table', 'form','layedit','upload'], function(exports){
 			layer.close(i);
 		});
 
-		return false; //阻止表单跳转。如果需要表单跳转，去掉这段即可。
+		return false;
 	});
-	
+
     form.on('submit(search)', function(data){
         table.reload('table', {
             url: '/'+ADMIN_DIR+'/products/ajax',
@@ -124,48 +130,45 @@ layui.define(['layer', 'table', 'form','layedit','upload'], function(exports){
         });
         return false;
     });
-	
-	
-	//普通图片上传
+
 	var uploadInst = upload.render({
 		elem: '#upload'
+		,url: '/'+ADMIN_DIR+'/products/imgurlajax'
 		,accept:'images'
-		,acceptMime: 'image/*'
-		,size:5120
-		,auto:false
+		,acceptMime: 'image/jpeg,image/png,image/gif'
+		,exts: 'jpg|jpeg|png|gif'
+		,size: 4096
+		,auto: false
+		,data: {'csrf_token': TOKEN}
 		,before: function(obj){
-			//预读本地文件示例，不支持ie8
 			obj.preview(function(index, file, result){
-				//$('#btnbox').show();
-				$("#btnbox").attr('disabled',false);
+				$("#btnbox").attr('disabled', false);
 				$("#btnbox").removeClass("layui-btn-disabled");
 				$('#upload').hide();
-				$('#preview').attr('src', result); //图片链接（base64）
+				$('#preview').attr('src', result);
 			});
 		}
 		,choose: function(obj){
-			//预读本地文件示例，不支持ie8
 			obj.preview(function(index, file, result){
-				//$('#btnbox').show();
-				$("#btnbox").attr('disabled',false);
+				$("#btnbox").attr('disabled', false);
 				$("#btnbox").removeClass("layui-btn-disabled");
 				$('#upload').hide();
-				$('#preview').attr('src', result); //图片链接（base64）
+				$('#preview').attr('src', result);
 			});
 		}
-	});	
-	//上传
+	});
+
 	form.on('submit(upload)', function(data){
-		data.field.csrf_token = TOKEN;
 		var i = layer.load(2,{shade: [0.5,'#fff']});
 		var formData = new FormData(document.getElementById("products_imgurl_form"));
+		formData.set('csrf_token', TOKEN);
 		$.ajax({
 			url: '/'+ADMIN_DIR+'/products/imgurlajax',
 			type: 'POST',
 			dataType: 'json',
-			data:formData,
+			data: formData,
 			processData: false,
-            contentType: false,
+            contentType: false
 		})
 		.done(function(res) {
 			if (res.code == '1') {
@@ -174,14 +177,15 @@ layui.define(['layer', 'table', 'form','layedit','upload'], function(exports){
 					content: '上传成功',
 					btn: ['确定'],
 					yes: function(index, layero){
+						layer.close(index);
 					    location.reload();
 					},
-					cancel: function(){ 
+					cancel: function(){
 					    location.reload();
 					}
 				});
 			} else {
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 			}
 		})
 		.fail(function() {
@@ -191,8 +195,8 @@ layui.define(['layer', 'table', 'form','layedit','upload'], function(exports){
 			layer.close(i);
 		});
 
-		return false; //阻止表单跳转。如果需要表单跳转，去掉这段即可。
+		return false;
 	});
-	
+
 	exports('adminproducts',null)
 });

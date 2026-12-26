@@ -1,7 +1,32 @@
+# ZFAKA Nginx 伪静态与安全配置参考
+# 使用方法：将本文件内容放入站点 server { ... } 块内（或 include 本文件），不要在 location 块内再嵌套 include。
+# 重要前提：站点根目录 root 必须指向 <项目根目录>/public/（例如 root /www/wwwroot/faka/public;），切勿直接指向项目根目录！
+# 注意：若站点另有 enable-php-*.conf（其中包含 location ~ \.php 规则），Nginx 正则 location 按配置先后顺序匹配，
+#       请将下面的安全防护 location 放在 include enable-php-*.conf 之前，以确保 /res/upload/ 下的 .php 请求先命中拒绝规则。
+
 location / {
         if (!-e $request_filename) {
-                rewrite ^/(.*)$ /index.php?$1 last;
+                rewrite ^ /index.php last;
         }
 }
 
+# 禁止访问隐藏文件（如 .git、.htaccess 等）
+location ~ /\. {
+        deny all;
+        access_log off;
+        log_not_found off;
+}
 
+# 禁止访问敏感后缀文件（INI 配置、日志、SQL 备份、安装锁等）
+location ~* \.(ini|log|sql|lock)$ {
+        deny all;
+        access_log off;
+        log_not_found off;
+}
+
+# 禁止上传目录执行 PHP 脚本（防止上传木马被解析执行；需位于 PHP 解析 location 之前）
+location ~* ^/res/upload/.+\.php$ {
+        deny all;
+        access_log off;
+        log_not_found off;
+}

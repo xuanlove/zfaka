@@ -4,7 +4,7 @@
     <div class="fly-panel fly-panel-user" pad20>
         <div class="layui-tab layui-tab-brief" lay-filter="email">
             <ul class="layui-tab-title" id="LAY_mine">
-                <li lay-id="info"><a href="/<?php echo ADMIN_DIR;?>/email/">邮箱管理</a></li>
+                <li lay-id="info"><a href="/<?php echo h(ADMIN_DIR);?>/email/">邮箱管理</a></li>
 				<li class="layui-this" lay-id="info">添加</a></li>
             </ul>
             <div class="layui-tab-content" style="padding: 20px 0;">
@@ -56,7 +56,7 @@
                         <div class="layui-form-item smtp-input">
                             <label for="mailpassword" class="layui-form-label">邮箱密码</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="mailpassword" name="mailpassword" lay-verify="" autocomplete="off" value="" class="layui-input">
+                                <input type="password" id="mailpassword" name="mailpassword" lay-verify="" placeholder="请输入邮箱密码或授权码" autocomplete="off" value="" class="layui-input">
                             </div>
 							<div class="layui-form-mid layui-word-aux">这个是SMTP邮箱密码，也可能是授权码</div>
                         </div>

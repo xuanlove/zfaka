@@ -3,9 +3,15 @@ layui.define(['layer', 'form'], function(exports){
 	var layer = layui.layer;
 	var form = layui.form;
 
+	function escapeHtml(str) {
+		return String(str == null ? '' : str).replace(/[&<>"']/g, function(s) {
+			return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s];
+		});
+	}
+
 	$('.loadcode').on('click', function(event) {
 		event.preventDefault();
-		$(this).attr('src','/Captcha?t=adminlogin&n=' + Math.random())
+		$(this).attr('src','/Captcha?t=adminlogin&n=' + Math.random());
 	});
 
 	form.verify({
@@ -13,21 +19,20 @@ layui.define(['layer', 'form'], function(exports){
 	});
 
 	form.on('submit(login)', function(data){
-
 		data.field.csrf_token = TOKEN;
 		var i = layer.load(2,{shade: [0.5,'#fff']});
 		$.ajax({
-			url: '/'+ADMIN_DIR+'/login/ajax/',
+			url: '/'+ADMIN_DIR+'/login/ajax',
 			type: 'POST',
 			dataType: 'json',
-			data: data.field,
+			data: data.field
 		})
 		.done(function(res) {
 			if (res.code == '1') {
 				location.pathname = '/'+ADMIN_DIR;
 			} else {
 				$('.loadcode').attr('src','/Captcha?t=adminlogin&n=' + Math.random());
-				layer.msg(res.msg,{icon:2,time:5000});
+				layer.msg(escapeHtml(res.msg),{icon:2,time:5000});
 			}
 		})
 		.fail(function() {
@@ -37,7 +42,7 @@ layui.define(['layer', 'form'], function(exports){
 			layer.close(i);
 		});
 
-		return false; //阻止表单跳转。如果需要表单跳转，去掉这段即可。
+		return false;
 	});
 
 	exports('adminlogin',null)

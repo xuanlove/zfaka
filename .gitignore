@@ -1,1 +1,15 @@
 /nbproject/private/
+/conf/application.ini
+/install/install.lock
+/log/*
+!/log/.htaccess
+!/log/index.html
+!/log/*/
+/temp/*
+!/temp/.htaccess
+!/temp/index.html
+/public/res/upload/*
+!/public/res/upload/index.html
+!/public/res/upload/.htaccess
+/.idea/
+/.vscode/

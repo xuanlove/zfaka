@@ -4,7 +4,7 @@
     <div class="fly-panel fly-panel-user" pad20>
         <div class="layui-tab layui-tab-brief" lay-filter="email">
             <ul class="layui-tab-title" id="LAY_mine">
-				<li lay-id="info"><a href="/<?php echo ADMIN_DIR;?>/email/">邮箱管理</a></li>
+				<li lay-id="info"><a href="/<?php echo h(ADMIN_DIR);?>/email/">邮箱管理</a></li>
 				<li class="layui-this" lay-id="info">编辑</li>
             </ul>
             <div class="layui-tab-content" style="padding: 20px 0;">
@@ -19,14 +19,14 @@
                         <div class="layui-form-item">
                             <label for="sendmail" class="layui-form-label">发件人邮箱</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="sendmail" name="sendmail" autocomplete="off" lay-verify="required|email" value="<?php echo $email['sendmail'];?>" class="layui-input">
+                                <input type="text" id="sendmail" name="sendmail" autocomplete="off" lay-verify="required|email" value="<?php echo h($email['sendmail']);?>" class="layui-input">
                             </div>
 							<div class="layui-form-mid layui-word-aux">这个是用来显示发件人邮箱地址的</div>
                         </div>
                         <div class="layui-form-item">
                             <label for="sendname" class="layui-form-label">发件人昵称</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="sendname" name="sendname" autocomplete="off" lay-verify="required" value="<?php echo $email['sendname'];?>" class="layui-input">
+                                <input type="text" id="sendname" name="sendname" autocomplete="off" lay-verify="required" value="<?php echo h($email['sendname']);?>" class="layui-input">
                             </div>
                         </div>
 						<div class="layui-form-item">
@@ -42,20 +42,20 @@
                         <div class="layui-form-item smtp-input">
                             <label for="host" class="layui-form-label">服务器地址</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="host" name="host" autocomplete="off" lay-verify="" value="<?php echo $email['host'];?>" class="layui-input">
+                                <input type="text" id="host" name="host" autocomplete="off" lay-verify="" value="<?php echo h($email['host']);?>" class="layui-input">
                             </div>
                         </div>
                         <div class="layui-form-item smtp-input">
                             <label for="mailaddress" class="layui-form-label">邮箱账号</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="mailaddress" name="mailaddress" lay-verify="" autocomplete="off" value="<?php echo $email['mailaddress'];?>" class="layui-input">
+                                <input type="text" id="mailaddress" name="mailaddress" lay-verify="" autocomplete="off" value="<?php echo h($email['mailaddress']);?>" class="layui-input">
                             </div>
 							<div class="layui-form-mid layui-word-aux">邮箱账号，一般是邮箱格式，也可能是非邮箱格式</div>
                         </div>
                         <div class="layui-form-item smtp-input">
                             <label for="mailpassword" class="layui-form-label">邮箱密码</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="mailpassword" name="mailpassword" lay-verify="" autocomplete="off" value="<?php echo $email['mailpassword'];?>" class="layui-input">
+                                <input type="password" id="mailpassword" name="mailpassword" lay-verify="" placeholder="留空则不修改" autocomplete="off" value="" class="layui-input">
                             </div>
 							<div class="layui-form-mid layui-word-aux">这个是SMTP邮箱密码，也可能是授权码</div>
                         </div>
@@ -72,7 +72,7 @@
                         <div class="layui-form-item smtp-input">
                             <label for="port" class="layui-form-label">端口号</label>
                             <div class="layui-input-inline">
-                                <input type="number" id="port" name="port" autocomplete="off" value="<?php echo $email['port'];?>" class="layui-input">
+                                <input type="number" id="port" name="port" autocomplete="off" value="<?php echo h($email['port']);?>" class="layui-input">
                             </div>
                         </div>
 						<div class="layui-form-item">
@@ -85,7 +85,7 @@
 							</div>
 						</div> 
                         <div class="layui-form-item">
-							<input type="hidden" name="id" value="<?php echo $email['id'];?>">
+							<input type="hidden" name="id" value="<?php echo h($email['id']);?>">
 							<input type="hidden" name="method" value="edit">
                             <button class="layui-btn" key="set-mine" lay-filter="email" lay-submit>确认修改</button>
                         </div>

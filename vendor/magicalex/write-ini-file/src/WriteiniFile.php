@@ -124,24 +124,25 @@ class WriteiniFile
      */
     private static function encode($value)
     {
-        if ($value == '1' || $value === true) {
+        if (is_string($value)) {
+            $value = str_replace(array("\r", "\n"), '', $value);
+            return '"'.str_replace(array('\\', '"'), array('\\\\', '\\"'), $value).'"';
+        }
+
+        if ($value === true || $value === 1) {
             return 1;
-        } elseif ($value == '0' || $value === false) {
+        }
+
+        if ($value === false || $value === 0 || $value === null) {
             return 0;
-        } elseif ($value == '') {
-            return '""';
         }
 
         if (is_numeric($value)) {
-            $value = $value * 1;
-            if (is_int($value)) {
-                return (int) $value;
-            } elseif (is_float($value)) {
-                return (float) $value;
-            }
-        } // @codeCoverageIgnore
+            return $value;
+        }
 
-        return '"'.str_replace('"', '\"', $value).'"';
+        $value = str_replace(array("\r", "\n"), '', (string) $value);
+        return '"'.str_replace(array('\\', '"'), array('\\\\', '\\"'), $value).'"';
     }
 
     /**

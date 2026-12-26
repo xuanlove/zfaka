@@ -11,6 +11,6 @@ class MyInt extends \Safe\Base
     public function __construct($str=null)
     {
 		parent::__construct($str);
-		$this->value = preg_replace('/[^\.0123456789]/s', '',$this->value);
+		$this->value = is_scalar($str) ? intval($str) : 0;
 	}
 }

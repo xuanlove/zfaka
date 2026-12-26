@@ -8,12 +8,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <meta name="keywords" content="资料空白">
 	<meta name="author" content="资料空白">
-	<meta name="version" content="<?php echo VERSION;?>">
+	<meta name="version" content="<?php echo h(VERSION);?>">
     <meta name="description" content="ZFAKA平台正在由资料空白开发">
     <link rel="stylesheet" href="/res/layui/css/layui.css">
     <link rel="stylesheet" href="/res/css/install.css">
     <script>
-    var TOKEN = "<?php echo $csrf_token;?>";
+    var TOKEN = "<?php echo h(isset($csrf_token) ? $csrf_token : '');?>";
     if (self != top) {
         top.location = self.location;
     }
@@ -38,6 +38,7 @@
 			  <div class="layui-card-body">
 				<div class="layui-form-pane layui-tab-item layui-show">
                     <form class="layui-form" method="post">
+                        <input type="hidden" name="csrf_token" value="<?php echo h(isset($csrf_token) ? $csrf_token : '');?>">
                         <div class="layui-form-item">
                             <label for="host" class="layui-form-label">数据库地址</label>
                             <div class="layui-input-inline">
@@ -51,15 +52,15 @@
                             </div>
                         </div>
                         <div class="layui-form-item">
-                            <label for="user" class="layui-form-label">账户</label>
+                            <label for="user" class="layui-form-label">数据库账户</label>
                             <div class="layui-input-inline">
                                 <input type="text" id="user" name="user" required lay-verify="required" autocomplete="off" class="layui-input" value="root">
                             </div>
                         </div>
                         <div class="layui-form-item">
-                            <label for="password" class="layui-form-label">密码</label>
+                            <label for="password" class="layui-form-label">数据库密码</label>
                             <div class="layui-input-inline">
-                                <input type="password" id="password" name="password" required lay-verify="required" autocomplete="off" class="layui-input" value="root">
+                                <input type="password" id="password" name="password" autocomplete="off" class="layui-input" value="" placeholder="请输入数据库密码（本地无密码可留空）">
                             </div>
                         </div>
                         <div class="layui-form-item">
@@ -67,11 +68,33 @@
                             <div class="layui-input-inline">
                                 <input type="text" id="dbname" name="dbname" required lay-verify="required|dbname" autocomplete="off" class="layui-input" value="faka">
                             </div>
+                            <div class="layui-form-mid layui-word-aux">仅允许字母、数字和下划线；请使用空数据库</div>
                         </div>
                         <div class="layui-form-item">
                             <label for="admindir" class="layui-form-label">后台目录</label>
                             <div class="layui-input-inline">
-                                <input type="text" id="admindir" name="admindir" required lay-verify="required|admindir" autocomplete="off" class="layui-input" value="Goadmin">
+                                <input type="text" id="admindir" name="admindir" required lay-verify="required|admindir" maxlength="16" autocomplete="off" class="layui-input" value="<?php echo h(isset($admindir) && $admindir !== '' ? $admindir : 'Zf' . bin2hex(random_bytes(4)));?>">
+                            </div>
+                            <div class="layui-form-mid layui-word-aux">大写字母开头，后接4-15位字母或数字</div>
+                            <div style="clear:both;padding:6px 0 0 150px;color:#d26a0a;font-size:12px;">安装后原 Admin 目录将改名为此目录，请牢记该后台目录！</div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label for="adminemail" class="layui-form-label">管理员邮箱</label>
+                            <div class="layui-input-inline">
+                                <input type="text" id="adminemail" name="adminemail" required lay-verify="required|email" maxlength="150" autocomplete="off" class="layui-input" value="" placeholder="用于登录后台的管理员邮箱">
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label for="adminpass" class="layui-form-label">管理员密码</label>
+                            <div class="layui-input-inline">
+                                <input type="password" id="adminpass" name="adminpass" required lay-verify="required|adminpass" autocomplete="new-password" class="layui-input" value="" placeholder="8-72 位登录密码">
+                            </div>
+                            <div class="layui-form-mid layui-word-aux">后台登录密码，长度 8-72 位</div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label for="adminpass2" class="layui-form-label">确认密码</label>
+                            <div class="layui-input-inline">
+                                <input type="password" id="adminpass2" name="adminpass2" required lay-verify="required|adminpass2" autocomplete="new-password" class="layui-input" value="" placeholder="再次输入管理员登录密码">
                             </div>
                         </div>
                         <div class="layui-form-item">
@@ -85,12 +108,12 @@
 	</div>
 <!--引入公共底文件-->
 	<div class="fly-footer">
-	  <p>Powered by <a href="https://github.com/zlkbdotnet/zfaka/" target="_blank">ZFAKA <?php echo VERSION;?></a></p>
+	  <p>Powered by <a href="https://github.com/zlkbdotnet/zfaka/" target="_blank">ZFAKA <?php echo h(VERSION);?></a></p>
 	</div>
 <script src="/res/layui/layui.js"></script>
 <script>
 layui.config({
-  version: "<?php echo VERSION;?>"
+  version: "<?php echo h(VERSION);?>"
   ,base: '/res/mods/'
 }).use('common');
 layui.use('element', function(){

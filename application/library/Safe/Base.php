@@ -15,15 +15,40 @@ class Base
         $this->value = $str;
     }
 
+	protected function toStringValue()
+	{
+		if (is_string($this->value)) {
+			return $this->value;
+		}
+		if (is_scalar($this->value) || $this->value === null) {
+			return (string)$this->value;
+		}
+		return '';
+	}
+
 	/**
-	* 通用函数
+	* 通用函数（仅允许安全的字符串处理函数白名单）
 	* 
 	* return object
 	*/
     public function __call($name, $args)
     {
-        array_unshift($args, $this->value);
-        $this->value = call_user_func_array($name, $args);
+		$allowed = array(
+			'strtolower', 'strtoupper', 'ucfirst', 'lcfirst', 'ucwords',
+			'trim', 'ltrim', 'rtrim', 'strip_tags', 'nl2br', 'strrev',
+			'htmlspecialchars', 'htmlentities', 'htmlspecialchars_decode', 'html_entity_decode',
+			'mb_strtolower', 'mb_strtoupper', 'mb_substr', 'mb_strpos', 'mb_strrpos',
+			'substr', 'strpos', 'strrpos', 'strstr', 'strchr', 'wordwrap'
+		);
+		$method = strtolower((string)$name);
+		if (!in_array($method, $allowed, true) || !function_exists($method)) {
+			throw new \BadMethodCallException('Method ' . (string)$name . ' is not allowed');
+		}
+		if (!is_array($args)) {
+			$args = array();
+		}
+        array_unshift($args, $this->toStringValue());
+        $this->value = call_user_func_array($method, $args);
         return $this;
     }
 
@@ -44,7 +69,7 @@ class Base
 	*/
     public function strlen()
     {
-        return strlen($this->value);
+        return strlen($this->toStringValue());
     }
 	
 	/**
@@ -54,7 +79,7 @@ class Base
 	*/	
 	public function trim()
 	{
-		$this->value = trim($this->value);
+		$this->value = trim($this->toStringValue());
 		return $this;
 	}
 	
@@ -67,7 +92,7 @@ class Base
 	{
 		$oldchar = array(" ","　","\t","\n","\r");
 		$newchar = array("","","","","");
-		$this->value = str_replace($oldchar,$newchar,$this->value);
+		$this->value = str_replace($oldchar,$newchar,$this->toStringValue());
 		return $this;
 	}
 	

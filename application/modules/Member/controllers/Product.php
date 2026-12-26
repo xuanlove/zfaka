@@ -17,7 +17,7 @@ class ProductController extends MemberBasicController
 
     public function indexAction()
     {
-        if ($this->login==FALSE AND !$this->userid) {
+        if ($this->login == FALSE || !$this->userid) {
             $this->redirect("/member/login");
             return FALSE;
         }
@@ -29,73 +29,85 @@ class ProductController extends MemberBasicController
 	//我的产品ajax
 	public function ajaxAction()
 	{
-        if ($this->login==FALSE AND !$this->userid) {
+        if ($this->login == FALSE || !$this->userid) {
             $data = array('code' => 1000, 'msg' => '请登录');
-			Helper::response($data);
+			return Helper::response($data);
         }
 		
-		//1.先把邮箱是自己，但还没绑定账户的产品进行更新
-		$this->m_order->Where(array('userid'=>0,'email'=>$this->uinfo['email']))->Update(array('userid'=>$this->userid));
+		$where = array('userid' => (int)$this->userid, 'isdelete' => 0);
+		$pageRaw = $this->get('page', false);
+		$limitRaw = $this->get('limit', false);
+		$page = is_scalar($pageRaw) ? (int)$pageRaw : 1;
+		$limit = is_scalar($limitRaw) ? (int)$limitRaw : 10;
+		if ($page < 1) {
+			$page = 1;
+		}
+		if ($limit < 1) {
+			$limit = 10;
+		} elseif ($limit > 100) {
+			$limit = 100;
+		}
 		
-		//2.再开始进行数据处理
-		$where = array('userid'=>$this->userid,'isdelete'=>0);
-		$page = $this->get('page');
-		$page = is_numeric($page) ? $page : 1;
-		
-		$limit = $this->get('limit');
-		$limit = is_numeric($limit) ? $limit : 10;
-		
-		$total=$this->m_order->Where($where)->Total();
-		
+		$total = (int)$this->m_order->Where($where)->Total();
+		$items = array();
         if ($total > 0) {
-            if ($page > 0 && $page < (ceil($total / $limit) + 1)) {
-                $pagenum = ($page - 1) * $limit;
-            } else {
-                $pagenum = 0;
-            }
-			
-            $limits = "{$pagenum},{$limit}";
-			$items=$this->m_order->Where($where)->Limit($limits)->Order(array('id'=>'DESC'))->Select();
-			
-            if (empty($items)) {
-                $data = array('code'=>0,'count'=>0,'data'=>array(),'msg'=>'无数据');
-            } else {
-                $data = array('code'=>0,'count'=>$total,'data'=>$items,'msg'=>'有数据');
-            }
-        } else {
-            $data = array('code'=>0,'count'=>0,'data'=>array(),'msg'=>'无数据');
+			$offset = ($page - 1) * $limit;
+			$rows = $this->m_order->Field(array('id', 'orderid', 'productname', 'price', 'number', 'money', 'addtime', 'status'))
+				->Where($where)->Order(array('id' => 'DESC'))->Limit($offset, $limit)->Select();
+			if (is_array($rows)) {
+				$items = $rows;
+			}
         }
-		Helper::response($data);
+		$data = array('code' => 0, 'count' => $total, 'data' => $items, 'msg' => empty($items) ? '无数据' : '有数据');
+		return Helper::response($data);
 	}
 	
     public function deleteAction()
     {
-        if ($this->login==FALSE AND !$this->userid) {
+        if ($this->login == FALSE || !$this->userid) {
             $data = array('code' => 1000, 'msg' => '请登录');
-			Helper::response($data);
+			return Helper::response($data);
         }
-		$id = $this->get('id',false);
 		$csrf_token = $this->getPost('csrf_token', false);
-        if ($csrf_token) {
-			if ($this->VerifyCsrfToken($csrf_token)) {
-				if($id AND is_numeric($id) AND $id>0){
-					$where1 = array('id'=>$id,'userid'=>$this->userid);
-					$where = '(status=0 or status=2)';//已完成和未支付的才可以删
-					$delete = $this->m_order->Where($where1)->Where($where)->Update(array('isdelete'=>1));
-					if($delete){
-						$data = array('code' => 1, 'msg' => '删除成功', 'data' => '');
-					}else{
-						$data = array('code' => 1003, 'msg' => '删除失败', 'data' => '');
-					}
-				}else{
-					$data = array('code' => 1001, 'msg' => '参数错误', 'data' => '');
+		if (!is_string($csrf_token) || $csrf_token === '' || !$this->VerifyCsrfToken($csrf_token)) {
+			return Helper::response(array('code' => 1002, 'msg' => '页面超时，请刷新页面后重试!', 'data' => ''));
+		}
+
+		$rawIds = $this->getPost('ids', false);
+		if ($rawIds === null || $rawIds === '') {
+			$rawIds = $this->getPost('id', false);
+		}
+		if ($rawIds === null || $rawIds === '') {
+			$rawIds = $this->get('id', false);
+		}
+
+		$ids = array();
+		if (is_array($rawIds)) {
+			foreach ($rawIds as $v) {
+				if (is_scalar($v) && (int)$v > 0) {
+					$ids[] = (int)$v;
 				}
-			} else {
-                $data = array('code' => 1002, 'msg' => '页面超时，请刷新页面后重试!');
-            }
-        } else {
-            $data = array('code' => 1001, 'msg' => '缺少字段', 'data' => '');
-        }
-       Helper::response($data);
+			}
+		} elseif (is_scalar($rawIds)) {
+			foreach (explode(',', (string)$rawIds) as $v) {
+				$v = trim($v);
+				if ($v !== '' && ctype_digit($v) && (int)$v > 0) {
+					$ids[] = (int)$v;
+				}
+			}
+		}
+		$ids = array_values(array_unique($ids));
+		if (empty($ids) || count($ids) > 100) {
+			return Helper::response(array('code' => 1001, 'msg' => '参数错误', 'data' => ''));
+		}
+
+		$where = array('userid' => (int)$this->userid, 'isdelete' => 0, 'id' => $ids);
+		$delete = $this->m_order->Where($where)->Where('status', 'IN', array(0, 2))->Update(array('isdelete' => 1));
+		if ($delete !== false && (int)$delete > 0) {
+			$data = array('code' => 1, 'msg' => '删除成功', 'data' => '');
+		} else {
+			$data = array('code' => 1003, 'msg' => '删除失败', 'data' => '');
+		}
+		return Helper::response($data);
     }
 }

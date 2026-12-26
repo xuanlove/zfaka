@@ -67,14 +67,13 @@ class zfbweb
 				'return_raw' => true
 			];
 			
-			$callback = new \Pay\zfbweb\callback();
-			$ret = Notify::run("ali_charge", $config,$callback);// 处理回调，内部进行了签名检查
-			file_put_contents(YEWU_FILE, CUR_DATETIME.'-'.json_encode($ret).PHP_EOL, FILE_APPEND);
-			var_dump($ret);
-			exit();
-		} catch (\Exception $e) {
-			file_put_contents(YEWU_FILE, CUR_DATETIME.'-'.$e->getMessage().PHP_EOL, FILE_APPEND);
-			exit;
+			$callback = new \Pay\zfbweb\callback($payconfig['app_id']);
+			$ret = Notify::run("ali_charge", $config, $callback);
+			file_put_contents(YEWU_FILE, CUR_DATETIME.'-'.json_encode($ret).PHP_EOL, FILE_APPEND | LOCK_EX);
+			return $ret;
+		} catch (\Throwable $e) {
+			file_put_contents(YEWU_FILE, CUR_DATETIME.'-'.$e->getMessage().PHP_EOL, FILE_APPEND | LOCK_EX);
+			return 'fail';
 		}
 	}
 	

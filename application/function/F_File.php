@@ -16,44 +16,50 @@
  */
 if ( ! function_exists('delRDirectory')){
     function delRDirectory($dir, $flag = true, $record = false) {
-    	if(!file_exists($dir)){
+    	if (!is_string($dir) || !is_dir($dir)) {
     		return false;
     	}
+    	$ds = defined('DS') ? DS : DIRECTORY_SEPARATOR;
+    	$result = array('i' => 0, 'j' => 0);
 
-    	$result = array();
-    	$result['i'] = $result['j'] = 0;
-
-        $dirs = scandir($dir);
+        $dirs = @scandir($dir);
+        if (!is_array($dirs)) {
+            return false;
+        }
         foreach ($dirs as $value) {
-            if ($value != '.' && $value != '..') {
-                $file = $dir . DS . $value;
-                if (is_dir($file)) {
-                    delRDirectory($file);
+            if ($value == '.' || $value == '..') {
+                continue;
+            }
+            $file = rtrim($dir, '/\\') . $ds . $value;
+            if (is_link($file)) {
+                $code = @unlink($file);
+                if ($code) {
+                    $result['i']++;
                 } else {
-    				if(!$record){
-    					unlink($file);
-    				}else{
-    					$code = unlink($file);
-    					
-    					if($code){
-    						// 成功数
-    						$result['i']++;
-    					}else{
-    						// 失败数
-    						$result['j']++;
-    					}
-    				}
+                    $result['j']++;
                 }
+                continue;
+            }
+            if (is_dir($file)) {
+                $sub = delRDirectory($file, $flag, $record);
+                if ($record && is_array($sub)) {
+                    $result['i'] += (int)$sub['i'];
+                    $result['j'] += (int)$sub['j'];
+                }
+            } else {
+				$code = @unlink($file);
+				if ($code) {
+					$result['i']++;
+				} else {
+					$result['j']++;
+				}
             }
         }
 
         if ($flag) {
             @rmdir($dir);
         }
-    	
-    	if($result){
-    		return $result;
-    	}
+    	return $result;
     }
 }
 
@@ -63,6 +69,9 @@ if ( ! function_exists('delRDirectory')){
 if ( ! function_exists('createRDir')){
     function createRDir($folder) {
         $reval = false;
+        if (!is_string($folder) || $folder === '') {
+            return false;
+        }
         if (!file_exists($folder)) {
             @umask(0);
             preg_match_all('/([^\/]*)\/?/i', $folder, $atmp);
@@ -100,43 +109,62 @@ if ( ! function_exists('createRDir')){
 // Get file extension
 if ( ! function_exists('getExtension')){
     function getExtension($file) {
-        $info = pathinfo($file);
-        return $info['extension'];
+        $info = pathinfo((string)$file);
+        return isset($info['extension']) ? $info['extension'] : '';
     }
 }
 
 // Delete specific suffix file under a dir
 if ( ! function_exists('deleteExtensionFiles')){
     function deleteExtensionFiles($dir, $extension) {
-        $dirs = scandir($dir);
-        // Do not scan current and parent dir:
-        $exceptDirs = array('.',  '..');
+        if (!is_string($dir) || !is_dir($dir)) {
+            return false;
+        }
+        $ds = defined('DS') ? DS : DIRECTORY_SEPARATOR;
+        $dirs = @scandir($dir);
+        if (!is_array($dirs)) {
+            return false;
+        }
+        $exceptDirs = array('.', '..');
         foreach ($dirs as $key => $value) {
-            if (!in_array($value, $exceptDirs)) {
-                if (is_dir($dir . DS . $value)) {
-                    $dd = deleteExtensionFiles($dir . DS . $value, $extension);
+            if (!in_array($value, $exceptDirs, true)) {
+                $fullPath = rtrim($dir, '/\\') . $ds . $value;
+                if (is_link($fullPath)) {
+                    continue;
+                }
+                if (is_dir($fullPath)) {
+                    deleteExtensionFiles($fullPath, $extension);
                 } else {
                     $ext = getExtension($value);
                     if ($ext == $extension) {
-                       @unlink($value);
+                       @unlink($fullPath);
                     }
                 }
             }
         }
+        return true;
     }
 }
 
 // Delete .svn recursively under a specific directory
 if ( ! function_exists('deleteSVN')){
     function deleteSVN($dir) {
-        $dirs = scandir($dir);
-        // Do not scan current and parent dir:
+        if (!is_string($dir) || !is_dir($dir)) {
+            return;
+        }
+        $ds = defined('DS') ? DS : DIRECTORY_SEPARATOR;
+        $dirs = @scandir($dir);
+        if (!is_array($dirs)) {
+            return;
+        }
         $exceptDirs = array('.',  '..');
         foreach ($dirs as $key => $value) {
-            if (!in_array($value, $exceptDirs)) {
-    			$name = $dir . DS . $value;
-    			
-    			if($value == '.svn'){
+            if (!in_array($value, $exceptDirs, true)) {
+    			$name = rtrim($dir, '/\\') . $ds . $value;
+    			if (is_link($name)) {
+    				continue;
+    			}
+    			if ($value == '.svn'){
     				delRDirectory($name);
     			}else{
     				if (is_dir($name)) {
@@ -151,17 +179,27 @@ if ( ! function_exists('deleteSVN')){
 if ( ! function_exists('getExtensionFiles')){
     function getExtensionFiles($dir, $extension) {
     	global $files;
-        $dirs = scandir($dir);
-        // Do not scan current and parent dir:
+        if (!is_string($dir) || !is_dir($dir)) {
+            return $files;
+        }
+        $ds = defined('DS') ? DS : DIRECTORY_SEPARATOR;
+        $dirs = @scandir($dir);
+        if (!is_array($dirs)) {
+            return $files;
+        }
         $exceptDirs = array('.',  '..', '.svn');
         foreach ($dirs as $key => $value) {
-            if (!in_array($value, $exceptDirs)) {
-                if (is_dir($dir . DS . $value)) {
-                    $dd = getExtensionFiles($dir . DS . $value, $extension);
+            if (!in_array($value, $exceptDirs, true)) {
+                $fullPath = rtrim($dir, '/\\') . $ds . $value;
+                if (is_link($fullPath)) {
+                    continue;
+                }
+                if (is_dir($fullPath)) {
+                    getExtensionFiles($fullPath, $extension);
                 } else {
                     $ext = getExtension($value);
                     if ($ext == $extension) {
-                       $files[] = $dir.DS.$value;
+                       $files[] = $fullPath;
                     }
                 }
             }
@@ -223,7 +261,7 @@ if (!function_exists('file_put_contents')) {
  */
 if ( ! function_exists('getFilenames')){
     function getFilenames($dir) {
-        if (!is_dir($dir)) {
+        if (!is_string($dir) || !is_dir($dir)) {
             return null;
         }
 
@@ -235,7 +273,7 @@ if ( ! function_exists('getFilenames')){
 
         $files = array();
         foreach ($fileArr as $key => $value) {
-            if (!is_dir($value)) {
+            if ($value !== '.' && $value !== '..' && !is_dir($dir . DIRECTORY_SEPARATOR . $value)) {
                 $files[] = $value;
             }
         }
@@ -249,7 +287,7 @@ if ( ! function_exists('getFilenames')){
  */
 if ( ! function_exists('checkFileExists')){
     function checkFileExists($dir) {
-        if (!is_dir($dir)) {
+        if (!is_string($dir) || !is_dir($dir)) {
             return false;
         }
 
@@ -260,7 +298,7 @@ if ( ! function_exists('checkFileExists')){
         }
 
         foreach ($fileArr as $key => $value) {
-            if (!is_dir($value)) {
+            if ($value !== '.' && $value !== '..' && !is_dir($dir . DIRECTORY_SEPARATOR . $value)) {
                 return true;
             }
         }
@@ -283,7 +321,9 @@ if ( ! function_exists('logger')){
 // removes files and non-empty directories
 if ( ! function_exists('rrmdir')){
     function rrmdir($dir) {
-    	if (is_dir($dir)) {
+    	if (is_link($dir)) {
+    		@unlink($dir);
+    	} else if (is_dir($dir)) {
     		$files = scandir($dir);
     		foreach ($files as $file)
     			if ($file != "." && $file != ".."){
@@ -316,34 +356,93 @@ if ( ! function_exists('rcopy')){
     }
 }
 
+if (!function_exists('xCopyNormalizePath')) {
+    function xCopyNormalizePath($path) {
+        $path = str_replace('\\', '/', (string)$path);
+        if ($path === '') {
+            return '';
+        }
+        if ($path[0] !== '/') {
+            $cwd = str_replace('\\', '/', getcwd());
+            $path = rtrim($cwd, '/') . '/' . $path;
+        }
+        $parts = explode('/', $path);
+        $out = array();
+        foreach ($parts as $part) {
+            if ($part === '' || $part === '.') {
+                continue;
+            }
+            if ($part === '..') {
+                array_pop($out);
+                continue;
+            }
+            $out[] = $part;
+        }
+        return '/' . implode('/', $out);
+    }
+}
+
 /**
  * 拷贝文件
- * $source:源目录名
- * $destination:目的目录名
+ * $src:源目录名
+ * $dst:目的目录名
+ * $force:是否覆盖已存在文件
  */
 if ( ! function_exists('xCopy')){
-    function xCopy($src, $dst) {
-    	if (!is_dir($src)) {
+    function xCopy($src, $dst, $force = 1, $rel = '') {
+    	if (!is_string($src) || !is_string($dst) || !is_dir($src) || is_link($src)) {
     		return 0;
     	}
 
-    	if (!is_dir($dst)){
-    		mkdir($dst, 0777);
-    	}
-		$dir = opendir($src);
-		@mkdir($dst);
-		while(false !== ( $file = readdir($dir)) ) {
-			if (( $file != '.' ) && ( $file != '..' )) {
-				if ( is_dir($src . '/' . $file) ) {
-					xCopy($src . '/' . $file,$dst . '/' . $file);
-				}
-				else {
-					copy($src . '/' . $file,$dst . '/' . $file);
-				}
+    	$srcNorm = rtrim(xCopyNormalizePath($src), '/');
+        $dstNorm = rtrim(xCopyNormalizePath($dst), '/');
+        if ($srcNorm === '' || $dstNorm === '' || $dstNorm === $srcNorm || strpos($dstNorm . '/', $srcNorm . '/') === 0) {
+            return 0;
+        }
+        if (!is_dir($dst)) {
+            if (!@mkdir($dst, 0755, true) && !is_dir($dst)) {
+                return 0;
+            }
+        }
+
+		$files = @scandir($src);
+        if (!is_array($files)) {
+            return 0;
+        }
+        $ok = 1;
+		foreach ($files as $file) {
+			if ($file === '.' || $file === '..') {
+				continue;
 			}
+            $lowerFile = strtolower($file);
+            if ($lowerFile === '.git' || $lowerFile === '.htaccess') {
+                continue;
+            }
+            $relPath = ($rel !== '' ? $rel . '/' : '') . $file;
+            $relNorm = strtolower(str_replace('\\', '/', $relPath));
+            if ($relNorm === 'conf/application.ini' || $relNorm === 'install/install.lock') {
+                continue;
+            }
+
+            $sourcePath = rtrim($src, '/\\') . DIRECTORY_SEPARATOR . $file;
+            $targetPath = rtrim($dst, '/\\') . DIRECTORY_SEPARATOR . $file;
+
+            if (is_link($sourcePath)) {
+                continue;
+            }
+            if (is_dir($sourcePath)) {
+                if (!xCopy($sourcePath, $targetPath, $force, $relPath)) {
+                    $ok = 0;
+                }
+            } else if (is_file($sourcePath)) {
+                if ($force || !file_exists($targetPath)) {
+                    if (!@copy($sourcePath, $targetPath)) {
+                        $ok = 0;
+                    }
+                }
+            }
 		}
-		closedir($dir);
-		return 1;
+		return $ok;
     }
 }
 
@@ -365,79 +464,196 @@ if ( ! function_exists('xRename')){
 }
 
 /**
- * 功能：php完美实现下载远程图片保存到本地
+ * 功能：下载远程图片保存到本地
  * 参数：文件url,保存文件目录,保存文件名称，使用的下载方式
  * 当保存文件名称为空时则使用远程文件原来的名称
 */
 if ( ! function_exists('getImage')){
     function getImage($url, $save_dir='', $filename='', $type=0){
-        if(trim($url) == ''){
-    		return array('file_name'=>'', 'save_path'=>'', 'error'=>1);
+        if (!is_string($url) || trim($url) === ''){
+    		return array('file_name' => '', 'save_path' => '', 'error' => 1);
     	}
-    	
-    	if(trim($save_dir) == ''){
+        $url = trim($url);
+        $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+        $host = parse_url($url, PHP_URL_HOST);
+        if (!in_array($scheme, array('http', 'https'), true) || filter_var($url, FILTER_VALIDATE_URL) === false || !is_string($host) || $host === '') {
+            return array('file_name' => '', 'save_path' => '', 'error' => 1);
+        }
+
+        $allowedExt = array('gif', 'jpg', 'jpeg', 'png');
+        $filename = is_string($filename) ? trim($filename) : '';
+        if ($filename !== '') {
+            if (strpos($filename, '..') !== false || strpos($filename, '/') !== false || strpos($filename, '\\') !== false || strpos($filename, "\0") !== false || $filename[0] === '.') {
+                return array('file_name' => '', 'save_path' => '', 'error' => 3);
+            }
+            $ext = strtolower(getExtension($filename));
+            if (!in_array($ext, $allowedExt, true)) {
+                return array('file_name' => '', 'save_path' => '', 'error' => 3);
+            }
+            $basePart = substr($filename, 0, strrpos($filename, '.'));
+            $basePart = preg_replace('/[^A-Za-z0-9_-]/', '_', $basePart);
+            if ($basePart === '' || $basePart === null) {
+                $basePart = (string)time();
+            }
+            $filename = $basePart . '.' . $ext;
+        } else {
+            $urlPath = (string)parse_url($url, PHP_URL_PATH);
+            $ext = strtolower(getExtension($urlPath));
+            if (!in_array($ext, $allowedExt, true)) {
+                $ext = 'jpg';
+            }
+            $filename = time() . '_' . mt_rand(1000, 9999) . '.' . $ext;
+        }
+
+    	if (!is_string($save_dir) || trim($save_dir) === ''){
     		$save_dir = './';
     	}
-    	
-    	//保存文件名
-        if(trim($filename) == ''){
-            $ext = strrchr($url, '.');
-            if($ext != '.gif' && $ext != '.jpg'){
-    			return array('file_name'=>'', 'save_path'=>'', 'error'=>3);
-    		}
-            $filename=time().$ext;
+        $save_dir = rtrim($save_dir, '/\\');
+        if ($save_dir === '') {
+            $save_dir = '/';
         }
-        
-    	if(0 !== strrpos($save_dir, '/')){
-    		$save_dir.='/';
-    	}
-    	
-    	//创建保存目录
-    	if(!file_exists($save_dir) && !mkdir($save_dir, 0777, true)){
+    	if (!is_dir($save_dir) && !@mkdir($save_dir, 0755, true)) {
     		return array('file_name' => '', 'save_path' => '', 'error' => 5);
     	}
-    	
-        //获取远程文件所采用的方法 
-        if($type){
-    		$ch = curl_init();
-    		$timeout = 1005;
-    		curl_setopt($ch, CURLOPT_URL, $url);
-    		curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-    		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $timeout);
-    		$img = curl_exec($ch);
-    		curl_close($ch);
-        }else{
-    	    ob_start(); 
-    	    readfile($url);
-    	    $img=ob_get_contents(); 
-    	    ob_end_clean(); 
+        $saveDirReal = realpath($save_dir);
+        if ($saveDirReal === false || !is_dir($saveDirReal)) {
+            return array('file_name' => '', 'save_path' => '', 'error' => 5);
         }
-        
-        //文件大小 
-        $fp2 = @fopen($save_dir.$filename, 'a');
-        fwrite($fp2, $img);
-        fclose($fp2);
-    	unset($img, $url);
-        return array('file_name' => $filename, 'save_path' => $save_dir.$filename, 'error' => 0);
+
+        $img = false;
+        if (function_exists('curl_init')) {
+            $ch = curl_init();
+            curl_setopt_array($ch, array(
+                CURLOPT_URL => $url,
+                CURLOPT_RETURNTRANSFER => 1,
+                CURLOPT_FOLLOWLOCATION => 0,
+                CURLOPT_MAXREDIRS => 0,
+                CURLOPT_CONNECTTIMEOUT => 10,
+                CURLOPT_TIMEOUT => 30,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+            ));
+            if (defined('CURLOPT_PROTOCOLS') && defined('CURLPROTO_HTTP') && defined('CURLPROTO_HTTPS')) {
+                curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+            }
+            $img = curl_exec($ch);
+            $curlErr = curl_errno($ch);
+            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            if (PHP_VERSION_ID < 80500) {
+                curl_close($ch);
+            }
+            unset($ch);
+            if ($curlErr !== 0 || !is_string($img) || ($httpCode !== 0 && ($httpCode < 200 || $httpCode >= 300))) {
+                $img = false;
+            }
+        } else {
+            $ctx = stream_context_create(array(
+                'http' => array('timeout' => 30, 'follow_location' => 0, 'ignore_errors' => false, 'protocol_version' => 1.1),
+                'ssl' => array('verify_peer' => true, 'verify_peer_name' => true),
+            ));
+            $img = @file_get_contents($url, false, $ctx);
+        }
+
+        if (!is_string($img) || $img === '' || strlen($img) > 20 * 1024 * 1024) {
+            return array('file_name' => '', 'save_path' => '', 'error' => 4);
+        }
+
+        $info = function_exists('getimagesizefromstring') ? @getimagesizefromstring($img) : false;
+        if (!is_array($info) || !isset($info[2]) || !in_array($info[2], array(IMAGETYPE_GIF, IMAGETYPE_JPEG, IMAGETYPE_PNG), true)) {
+            return array('file_name' => '', 'save_path' => '', 'error' => 6);
+        }
+        $realExt = ($info[2] === IMAGETYPE_GIF) ? 'gif' : (($info[2] === IMAGETYPE_PNG) ? 'png' : 'jpg');
+        $dotPos = strrpos($filename, '.');
+        $filename = ($dotPos !== false ? substr($filename, 0, $dotPos) : $filename) . '.' . $realExt;
+
+        $targetPath = $saveDirReal . DIRECTORY_SEPARATOR . $filename;
+        if (realpath(dirname($targetPath)) !== $saveDirReal) {
+            return array('file_name' => '', 'save_path' => '', 'error' => 3);
+        }
+
+        $fp = @fopen($targetPath, 'wb');
+        if ($fp === false) {
+            return array('file_name' => '', 'save_path' => '', 'error' => 5);
+        }
+        $totalLen = strlen($img);
+        $written = 0;
+        while ($written < $totalLen) {
+            $n = fwrite($fp, substr($img, $written, 65536));
+            if ($n === false || $n === 0) {
+                break;
+            }
+            $written += $n;
+        }
+        fclose($fp);
+        if ($written !== $totalLen) {
+            @unlink($targetPath);
+            return array('file_name' => '', 'save_path' => '', 'error' => 4);
+        }
+
+        return array('file_name' => $filename, 'save_path' => $targetPath, 'error' => 0);
     }
 }
 // 下载文件
 if ( ! function_exists('download')){
     function download($dir, $name, $realname = ''){
-    	$realname = $realname ? $realname : $name;
-    	if (!file_exists($dir.$name)){
-    		header("Content-type: text/html; charset=utf-8");
-    		echo "File not found!";
-    		exit;
-    	} else {
-    		$file = fopen($dir.$name, "r");
-    		Header("Content-type: application/octet-stream");
-    		Header("Accept-Ranges: bytes");
-    		Header("Accept-Length: ".filesize($dir . $name));
-    		Header("Content-Disposition: attachment; filename=".$realname);
-    		echo fread($file, filesize($dir.$name));
-    		fclose($file);
+        $sendNotFound = function () {
+            if (!headers_sent()) {
+                if (function_exists('http_response_code')) {
+                    http_response_code(404);
+                }
+                header('Content-type: text/html; charset=utf-8');
+            }
+            echo 'File not found!';
+            return false;
+        };
+
+        if (!is_string($dir) || !is_string($name) || $name === '' || strpos($name, "\0") !== false) {
+            return $sendNotFound();
         }
+        $dirReal = realpath($dir);
+        if ($dirReal === false || !is_dir($dirReal)) {
+            return $sendNotFound();
+        }
+        $prefix = rtrim($dirReal, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+        $targetReal = realpath($prefix . ltrim($name, '/\\'));
+        if ($targetReal === false || !is_file($targetReal) || strpos($targetReal, $prefix) !== 0) {
+            return $sendNotFound();
+        }
+
+        $realname = ($realname !== '' && $realname !== null && is_scalar($realname)) ? (string)$realname : basename($targetReal);
+        $realname = basename(str_replace('\\', '/', $realname));
+        $realname = str_replace(array("\r", "\n", "\0", '"'), '', $realname);
+        if ($realname === '') {
+            $realname = basename($targetReal);
+        }
+        $asciiName = preg_replace('/[^A-Za-z0-9._-]/', '_', $realname);
+        if (!is_string($asciiName) || $asciiName === '') {
+            $asciiName = 'download';
+        }
+
+        $fileSize = filesize($targetReal);
+        if (!headers_sent()) {
+            header('Content-type: application/octet-stream');
+            header('X-Content-Type-Options: nosniff');
+            header('Accept-Ranges: bytes');
+            header('Content-Length: ' . (int)$fileSize);
+            header('Accept-Length: ' . (int)$fileSize);
+            header("Content-Disposition: attachment; filename=\"" . $asciiName . "\"; filename*=UTF-8''" . rawurlencode($realname));
+        }
+
+        $fp = @fopen($targetReal, 'rb');
+        if ($fp === false) {
+            return $sendNotFound();
+        }
+        while (!feof($fp)) {
+            $chunk = fread($fp, 65536);
+            if ($chunk === false) {
+                break;
+            }
+            echo $chunk;
+        }
+        fclose($fp);
+        return true;
     }
 }
 
@@ -459,6 +675,7 @@ if ( ! function_exists('FileSizeConvert')){
 	function FileSizeConvert($bytes)
 	{
 		$bytes = floatval($bytes);
+        $result = '0 B';
 			$arBytes = array(
 				0 => array(
 					"UNIT" => "TB",
