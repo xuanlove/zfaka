@@ -43,8 +43,8 @@ class ProductBasicController extends BasicController
 			}
 
 			$this->config = $this->load('config')->getConfig();
-			if (!isset($this->config['web_name']) || (string)$this->config['web_name'] === '') {
-				$this->config['web_name'] = WEB_NAME;
+			if (!isset($this->config['webname']) || (string)$this->config['webname'] === '') {
+				$this->config['webname'] = WEB_NAME;
 			}
 			$data['config'] = $this->config;
 			$theme = isset($this->config['tpl']) ? (string)$this->config['tpl'] : 'hyacinth';

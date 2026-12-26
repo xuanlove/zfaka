@@ -37,6 +37,24 @@ class SetptwoController extends BasicController
 			Helper::response(array('code' => 1001, 'msg' => '页面安全令牌校验失败，请刷新页面后重试'));
 		}
 
+		// 安装互斥锁：防止并发安装请求同时导入数据库/改写后台目录
+		$installLockPath = INSTALL_PATH . 'installing.lock';
+		$installLockFp = @fopen($installLockPath, 'c');
+		if ($installLockFp === false) {
+			Helper::response(array('code' => 1002, 'msg' => '无法创建安装互斥锁文件，请检查 install 目录写权限'));
+		}
+		if (!@flock($installLockFp, LOCK_EX | LOCK_NB)) {
+			@fclose($installLockFp);
+			Helper::response(array('code' => 1002, 'msg' => '安装正在进行中，请稍后重试'));
+		}
+		register_shutdown_function(function () use ($installLockFp, $installLockPath) {
+			if (is_resource($installLockFp)) {
+				@flock($installLockFp, LOCK_UN);
+				@fclose($installLockFp);
+			}
+			@unlink($installLockPath);
+		});
+
 		$host = $this->getPost('host', false);
 		$port = $this->getPost('port', false);
 		$user = $this->getPost('user', false);

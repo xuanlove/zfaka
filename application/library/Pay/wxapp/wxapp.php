@@ -44,13 +44,11 @@ class wxapp
 			'client_ip' => isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '127.0.0.1',// 客户地址
 		];
 		try {
-			$qr = Charge::run(Config::WX_CHANNEL_APP, $config, $data);
-			if($qr){
-				$result_params = array('type'=>0,'subjump'=>0,'paymethod'=>$this->paymethod,'qr'=>$params['qrserver'].$qr,'payname'=>$payconfig['payname'],'overtime'=>$payconfig['overtime'],'money'=>$params['money']);
-				return array('code'=>1,'msg'=>'success','data'=>$result_params);
-			}else{
-				return array('code'=>1002,'msg'=>'支付接口请求失败','data'=>'');
+			$appParams = Charge::run(Config::WX_CHANNEL_APP, $config, $data);
+			if (is_array($appParams) && !empty($appParams['prepayid'])) {
+				return array('code'=>1002,'msg'=>'微信APP支付需由移动端APP调起，网页端请使用微信H5支付(wxh5)','data'=>'');
 			}
+			return array('code'=>1002,'msg'=>'支付接口请求失败','data'=>'');
 		} catch (PayException $e) {
 			return array('code'=>1001,'msg'=>$e->errorMessage(),'data'=>'');
 		} catch (\Exception $e) {

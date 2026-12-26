@@ -3,6 +3,13 @@
         "riverslei/payment": "4.1.7",
         "aferrandini/phpqrcode": "1.0.1",
         "magicalex/write-ini-file": "1.2.4",
-        "paypal/paypal-checkout-sdk": "1.0.0"
+        "paypal/paypal-checkout-sdk": "1.0.0",
+        "guzzlehttp/guzzle": "6.5.8",
+        "guzzlehttp/psr7": "1.9.1"
+    },
+    "config": {
+        "platform": {
+            "php": "7.1.33"
+        }
     }
 }

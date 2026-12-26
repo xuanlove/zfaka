@@ -774,7 +774,7 @@ abstract class Model {
 		if (@file_put_contents($tmp, $json, LOCK_EX) === false) {
 			return false;
 		}
-		@chmod($tmp, 0640);
+		@chmod($tmp, 0600);
 		if (!@rename($tmp, $file)) {
 			@unlink($tmp);
 			return false;

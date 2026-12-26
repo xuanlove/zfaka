@@ -31,7 +31,7 @@ class wxh5
 			'fee_type'  => 'CNY',
 			'redirect_url' => $params['weburl']. "/query/auto/{$params['orderid']}.html",
 			'notify_url' => $params['weburl'] . "/notify/{$this->paymethod}.html",
-			'return_raw' => true
+			'return_raw' => false
 		];
 
 		$data = [
@@ -49,21 +49,15 @@ class wxh5
 			],
 		];
 		try {
-			$qr = Charge::run(Config::WX_CHANNEL_WAP, $config, $data);
-			if(is_array($qr) AND !empty($qr)){
-				if(isset($qr['return_code']) AND $qr['return_code']=="SUCCESS"){
-					if($qr['result_code']=="SUCCESS"){
-						$result_params = array('type'=>0,'subjump'=>0,'paymethod'=>$this->paymethod,'qr'=>$params['qrserver'].$qr['code_url'],'payname'=>$payconfig['payname'],'overtime'=>$payconfig['overtime'],'money'=>$params['money']);
-						return array('code'=>1,'msg'=>'success','data'=>$result_params);
-					}else{
-						return array('code'=>1002,'msg'=>$qr['err_code_des'],'data'=>'');
-					}
-				}else{
-					return array('code'=>1002,'msg'=>$qr['return_msg'],'data'=>'');
-				}
-			}else{
-				return array('code'=>1002,'msg'=>'支付接口请求失败','data'=>'');
+			$mwebUrl = Charge::run(Config::WX_CHANNEL_WAP, $config, $data);
+			if (is_array($mwebUrl) && isset($mwebUrl['mweb_url']) && is_string($mwebUrl['mweb_url'])) {
+				$mwebUrl = $mwebUrl['mweb_url'];
 			}
+			if (is_string($mwebUrl) && $mwebUrl !== '') {
+				$result_params = array('type'=>1,'subjump'=>0,'paymethod'=>$this->paymethod,'url'=>$mwebUrl,'payname'=>$payconfig['payname'],'overtime'=>$payconfig['overtime'],'money'=>$params['money']);
+				return array('code'=>1,'msg'=>'success','data'=>$result_params);
+			}
+			return array('code'=>1002,'msg'=>'支付接口请求失败','data'=>'');
 		} catch (PayException $e) {
 			return array('code'=>1001,'msg'=>$e->errorMessage(),'data'=>'');
 		} catch (\Exception $e) {

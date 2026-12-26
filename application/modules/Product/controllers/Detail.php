@@ -26,6 +26,10 @@ class DetailController extends ProductBasicController
 					$this->redirect('/product/');
 					return FALSE;
 				}
+				if (strlen((string)$category['password']) > 0 && !$this->hasPasswordAccess('group', (int)$category['id'], $category['password'])) {
+					$this->redirect('/product/group/?tid=' . (int)$category['id']);
+					return FALSE;
+				}
 				$data = array();
 				$data['pifa'] = '';
 				if (!empty($this->config['discountswitch'])) {
